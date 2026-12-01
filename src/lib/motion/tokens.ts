@@ -12,8 +12,19 @@ export const stage = {
   /** Units on a scene's way-in timeline: the screen of scrolling before it is held. */
   approach: 4,
   /** How a text beat arrives and leaves: it rises into place, then lifts away. */
-  beatIn: { duration: 0.5, ease: "power2.out", y: 28 },
-  beatOut: { duration: 0.35, ease: "power1.in", y: -20 },
+  /** `duration` is in timeline units (scrubbed scenes); `seconds` is for cues. */
+  beatIn: { duration: 0.5, seconds: 0.7, ease: "power2.out", y: 28 },
+  beatOut: { duration: 0.35, seconds: 0.35, ease: "power1.in", y: -20 },
+  /**
+   * Coming to rest on a moment: once scrolling has stopped for `wait` ms within
+   * `reach` (a share of the screen) of a rest point, the page glides there.
+   */
+  rest: {
+    reach: "20%",
+    wait: 220,
+    duration: 0.8,
+    easing: (t: number) => 1 - (1 - t) ** 3,
+  },
 } as const;
 
 /** Peak 1: the scroll into the map at the end of the Arrival hero. */
@@ -374,39 +385,49 @@ export const flight = {
  */
 export const checkIn = {
   /** Screens of scrolling the scene is held for. */
-  screens: { desktop: 6, phone: 5.5 },
-  /** When each thing starts. The gaps after a line are how long it rests. */
+  screens: { desktop: 4, phone: 3.7 },
+  /** What still follows the scroll (the plane, the route) trails it by this long. */
+  scrub: 1,
+  /**
+   * Where each beat starts. Beats play on their own from there (stage.ts: cues); only
+   * the plane and the route follow the scroll, over the stretch given below.
+   */
   at: {
     title: 0,
-    began1: 0.4,
-    plane: 2.2,
-    began2: 3.9,
-    turn: 5.6,
-    door: 5.9,
-    meaning: 7.0,
-    meaningStep: 0.9,
-    promise: 12.0,
-    close: 13.6,
-    map: 14.7,
-    route: 15.6,
-    leg1: 17.6,
-    leg2: 19.3,
-    tags: 21.1,
-    end: 24,
+    began1: 0.2,
+    plane: 1.6,
+    began2: 2.9,
+    turn: 4.0,
+    door: 4.2,
+    meaning: 4.8,
+    meaningStep: 0.5,
+    promise: 7.8,
+    close: 9.1,
+    map: 9.6,
+    route: 10.0,
+    leg1: 11.8,
+    leg2: 13.0,
+    tags: 14.0,
+    end: 16,
   },
+  /** The moments the scene comes to rest on. */
+  rests: [0.8, 3.4, 7.2, 8.4, 12.3, 13.5, 15.0],
   /** The key turns a quarter, like a key in a lock, with a little overshoot. */
-  turn: { rotation: 90, duration: 0.6, ease: "back.out(1.6)" },
-  /** The dark scene opens from the keyhole and closes back into it. */
+  turn: { rotation: 90, duration: 0.7, ease: "back.out(1.6)" },
+  /** The dark scene opens from the keyhole and closes back into it (seconds). */
   door: { duration: 0.9, ease: "power2.inOut", reachesHeader: 0.6 },
-  plane: { duration: 1.6, ease: "power1.inOut" },
-  map: { duration: 0.8, ease: "power2.out", fromRotation: -8, fromScale: 0.86 },
-  route: { duration: 1.9 },
+  /** The plane crosses over this stretch of scrolling (timeline units). */
+  plane: { duration: 1.2, ease: "power1.inOut" },
+  map: { duration: 0.9, ease: "power2.out", fromRotation: -8, fromScale: 0.86 },
+  /** The route is drawn over this stretch of scrolling (timeline units). */
+  route: { duration: 1.6, ease: "power1.inOut" },
+  marker: { duration: 0.35, ease: "back.out(3)" },
   /** The pin drops onto Lucerne and bounces to rest. */
-  pin: { fromY: -90, duration: 0.55, ease: "bounce.out" },
+  pin: { fromY: -90, duration: 0.6, ease: "bounce.out" },
   /** Tags drop onto the rail one after another and swing to rest. */
   tags: {
     duration: 0.7,
-    stagger: 0.22,
+    stagger: 0.14,
     ease: "back.out(2.2)",
     fromY: -70,
     fromRotation: 14,

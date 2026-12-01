@@ -162,10 +162,7 @@ async function playStage(
 
 // Positions are units on each scene's timeline (checkIn.at, foundations.at, bar.at).
 const playCheckIn = (page: Page, position: number) =>
-  playStage(page, "[data-check-in]", position / 24, {
-    desktop: 6,
-    phone: 5.5,
-  });
+  playStage(page, "[data-check-in]", position / 16, { desktop: 4, phone: 3.7 });
 const playFoundations = (page: Page, position: number) =>
   playStage(page, "[data-foundations]", position / 20, {
     desktop: 4,
@@ -199,14 +196,14 @@ test("Check-in plays as a held scene, one beat at a time", async ({ page }) => {
   await expect(began.first()).toHaveCSS("opacity", "0");
 
   const header = page.locator(".site-header");
-  await playCheckIn(page, 1.5);
+  await playCheckIn(page, 0.8);
   await expect(began.first()).toHaveCSS("opacity", "1");
   await expect(header).not.toHaveAttribute("data-tone");
   await expect(began.last()).toHaveCSS("opacity", "0");
   await expect(meaning.first()).toHaveCSS("opacity", "0");
 
   // The dark scene: the hospitality lines have gathered, the first beats are gone.
-  await playCheckIn(page, 11.4);
+  await playCheckIn(page, 7.2);
   await expect(meaning.last()).toHaveCSS("opacity", "1");
   await expect(began.first()).toHaveCSS("opacity", "0");
   // The header has joined the dark scene (pine ink), and its text is still readable.
@@ -220,7 +217,7 @@ test("Check-in plays as a held scene, one beat at a time", async ({ page }) => {
   expect(dark.violations).toEqual([]);
 
   // Objects before text: the route has reached Lucerne before its line arrives.
-  await playCheckIn(page, 17.5);
+  await playCheckIn(page, 11.7);
   await expect(header).not.toHaveAttribute("data-tone");
   await expect(chapter.locator("[data-route]:visible")).toHaveCSS(
     "stroke-dashoffset",
@@ -232,12 +229,94 @@ test("Check-in plays as a held scene, one beat at a time", async ({ page }) => {
   );
 
   // The end: the map is drawn and the languages hang on their rail.
-  await playCheckIn(page, 23.8);
+  await playCheckIn(page, 15.8);
   await expect(chapter.locator("[data-route]:visible")).toHaveCSS(
     "stroke-dashoffset",
     "0px",
   );
   await expect(chapter.locator("[data-tag]").last()).toHaveCSS("opacity", "1");
+});
+
+test("Check-in's beats play on their own and end in the right state", async ({
+  page,
+}) => {
+  await page.goto("/en/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  const chapter = page.locator("[data-check-in]");
+  const header = page.locator(".site-header");
+  const began = chapter.locator('[data-beat="began"]');
+  const backdrop = () =>
+    chapter
+      .locator("[data-backdrop]")
+      .evaluate((circle) => circle.getBoundingClientRect().width);
+
+  // Stopping just past a line's point: the line still arrives completely, by itself.
+  await playCheckIn(page, 0.25);
+  await expect(began.first()).toHaveCSS("opacity", "1");
+  // Just past the door's point: it opens all the way and the header follows.
+  await playCheckIn(page, 4.3);
+  await expect.poll(backdrop).toBeGreaterThan(page.viewportSize()!.width);
+  await expect(header).toHaveAttribute("data-tone", "ink");
+
+  // A jump to the end and straight back to the start leaves every piece where it
+  // belongs: nothing half shown, nothing left over from the moments in between.
+  await playCheckIn(page, 15.8);
+  await expect(chapter.locator("[data-tag]").last()).toHaveCSS("opacity", "1");
+  await expect(header).not.toHaveAttribute("data-tone");
+  await playCheckIn(page, 0.8);
+  await expect(began.first()).toHaveCSS("opacity", "1");
+  await expect(began.last()).toHaveCSS("opacity", "0");
+  await expect(chapter.locator("[data-tag]").last()).toHaveCSS("opacity", "0");
+  await expect(chapter.locator("[data-line]").last()).toHaveCSS("opacity", "0");
+  await expect(chapter.locator("[data-pin]:visible")).toHaveCount(0);
+  await expect.poll(backdrop).toBeLessThan(2);
+  await expect(header).not.toHaveAttribute("data-tone");
+});
+
+test("Check-in comes to rest on a moment when the wheel stops", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "needs a mouse wheel");
+  await page.goto("/en/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  // Where a timeline position is on the page.
+  const place = (position: number) =>
+    page.evaluate((share) => {
+      const frame = document.querySelector(
+        "[data-check-in] [data-stage-frame]",
+      )!;
+      const spacer = frame.closest(".pin-spacer") ?? frame;
+      return Math.round(
+        spacer.getBoundingClientRect().top +
+          window.scrollY -
+          document.querySelector("header")!.offsetHeight +
+          share * 4 * window.innerHeight,
+      );
+    }, position / 16);
+  const scroll = () => page.evaluate(() => Math.round(window.scrollY));
+
+  // A little short of the second moment (3.4), then one small turn of the wheel:
+  // the page glides on to the moment.
+  await playCheckIn(page, 3.0);
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, 30);
+  const moment = await place(3.4);
+  await expect.poll(scroll, { timeout: 4000 }).toBeGreaterThan(moment - 4);
+  await page.waitForTimeout(600);
+  expect(Math.abs((await scroll()) - moment)).toBeLessThan(4);
+
+  // Far from any moment (the lines are gathering): the page stays where it was put.
+  await playCheckIn(page, 5.6);
+  await page.mouse.wheel(0, 30);
+  await page.waitForTimeout(1800);
+  const stayed = await scroll();
+  expect(Math.abs(stayed - (await place(5.6)))).toBeLessThan(60);
+
+  // Just past the chapter's end: nothing pulls the reader back into it.
+  await playCheckIn(page, 16.3);
+  await page.mouse.wheel(0, 30);
+  await page.waitForTimeout(1800);
+  expect(await scroll()).toBeGreaterThan(await place(16.3));
 });
 
 test("the route line keeps one thickness on screen", async ({ page }) => {
