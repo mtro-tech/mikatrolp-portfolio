@@ -186,54 +186,81 @@ export const academy = {
  * rests (CLAUDE.md §4). One unit is about a quarter of a screen of scrolling.
  */
 export const bar = {
-  /** Screens of scrolling the scene is held for. */
-  screens: { desktop: 9, phone: 8.5 },
+  /** The scene's length, in quarter screens of scrolling. */
+  span: 23.6,
+  /**
+   * The moments (stage.ts: Moment): the first line; the house; the pour and the
+   * flood; the shaker and its measure; the ice and the second tin; **the shake, which
+   * follows the scroll** for a screen; its line; the drain and the last pour; the
+   * tray; the finished drinks; learning; the tools; the route runs on.
+   */
+  moments: [
+    { at: 0.2, to: 0.8 },
+    { at: 1.8, to: 2.7 },
+    { at: 3.4, to: 5.5 },
+    { at: 5.2, to: 9.0 },
+    { at: 7.0, to: 12.7 },
+    { at: 8.8, to: 16.9, follow: true },
+    { at: 12.8, to: 17.7 },
+    { at: 14.4, to: 22.4 },
+    { at: 16.2, to: 23.1 },
+    { at: 17.6, to: 24.3 },
+    { at: 19.2, to: 25.2 },
+    { at: 20.6, to: 27.0 },
+    { at: 22.4, to: 28.2 },
+  ],
+  /** Where the scene comes to rest, in quarter screens (never inside the shake). */
+  rests: [0.8, 2.6, 4.2, 6.0, 7.8, 13.4, 15.2, 16.8, 18.2, 19.8, 21.4, 23.0],
   /** On the way in (of stage.approach units): the room builds, from the top down. */
   approach: { room: 0.5, wall: 1.0, globes: 1.4, counter: 2.2, edge: 2.7 },
-  /** When each thing starts, in units on the held scene's timeline. */
+  /**
+   * When each thing starts on the timeline, in units of a second. Lines that belong
+   * to an animation start with it (joined2 with the glasses, responsibility with the
+   * tray, growth with the garnishes, learning2 with the tools).
+   */
   at: {
     title: 0,
     joined1: 0.2,
-    stools: 2.0,
-    glasses: 2.4,
-    joined2: 3.6,
-    bottle: 5.6,
-    pour: 6.1,
-    fill: 6.3,
-    flood: 6.9,
-    pourEnd: 7.2,
+    stools: 1.2,
+    glasses: 1.5,
+    joined2: 1.5,
+    bottle: 3.1,
+    pour: 3.5,
+    fill: 3.7,
+    flood: 4.2,
+    pourEnd: 4.5,
     // On the red, one step at a time: the shaker, the jigger and its measure, the
     // scoop and its ice, the second tin, the shake, a rest, then the line.
-    shaker: 8.0,
-    jigger: 8.9,
-    jiggerTip: 9.4,
-    measure: 9.9,
-    measureEnd: 10.5,
-    jiggerLeave: 11.0,
-    scoop: 11.6,
-    scoopTip: 12.2,
-    cubes: 12.5,
-    scoopLeave: 14.3,
-    cap: 15.0,
-    shake: 15.7,
-    rest: 19.7,
-    today: 20.2,
-    drain: 21.9,
+    shaker: 5.5,
+    jigger: 6.1,
+    jiggerTip: 6.6,
+    measure: 7.1,
+    measureEnd: 7.7,
+    jiggerLeave: 8.5,
+    scoop: 9.0,
+    scoopTip: 9.8,
+    cubes: 10.1,
+    scoopLeave: 11.9,
+    cap: 12.3,
+    shake: 12.7,
+    rest: 16.7,
+    today: 17.1,
+    drain: 18.1,
     // The shaker tips over the last glass and pours it.
-    serve: 22.8,
-    stream: 23.7,
-    streamEnd: 24.8,
-    leave: 25.4,
-    tray: 25.9,
-    responsibility: 26.6,
-    ice: 28.4,
-    peel: 28.8,
-    growth: 29.3,
-    learning1: 31.2,
-    tools: 32.9,
-    learning2: 34.4,
-    route: 34.8,
-    end: 37.4,
+    serve: 19.0,
+    stream: 19.9,
+    streamEnd: 21.0,
+    leave: 21.9,
+    tray: 22.4,
+    responsibility: 22.4,
+    ice: 23.5,
+    peel: 23.8,
+    growth: 23.5,
+    learning1: 24.7,
+    tools: 25.6,
+    learning2: 25.6,
+    route: 27.0,
+    end: 28.4,
   },
   ceiling: { fromY: -60, duration: 0.7, ease: "power2.out" },
   wall: { fromY: 30, duration: 0.6, ease: "power2.out" },

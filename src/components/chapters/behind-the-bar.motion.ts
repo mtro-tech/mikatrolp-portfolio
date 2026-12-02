@@ -8,8 +8,8 @@
 // events arriving on a tray and, because of them, the drinks getting finished one by
 // one, which is the growth the copy talks about; and last the tools coming to life in
 // their niches, as curiosity, not a list.
-// Pace (CLAUDE.md §4): in every moment the objects move first, then the line arrives,
-// then it rests before anything else starts.
+// Scrolling reaches moments, and each plays in its own time (tokens: moments); a line
+// that belongs to an animation arrives with it. Only the shake follows the scroll.
 // Pours: liquid leaves from the lowest lip of the tipped vessel, and a stream has run
 // out completely before its vessel moves away, so it is never seen on its own.
 // Idle motion (the globes, the drinks, the tools working, the flood's bubbles) is CSS.
@@ -133,7 +133,7 @@ export const barScene: Scene = ({ isDesktop }) => {
 
   return holdStage(
     frame,
-    isDesktop ? tokens.screens.desktop : tokens.screens.phone,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
       const arrive = arriveOn(timeline);
@@ -169,7 +169,11 @@ export const barScene: Scene = ({ isDesktop }) => {
       );
       arrive(stools, { y: tokens.stools.fromY }, tokens.stools, at.stools);
       arrive(glasses, { x: tokens.glasses.fromX }, tokens.glasses, at.glasses);
-      beatIn(joined2, at.joined2);
+      beatIn(
+        joined2,
+        at.joined2,
+        tokens.glasses.duration + 2 * tokens.glasses.stagger,
+      );
       beatOut([title, joined2], at.bottle - out);
 
       // 3. Today: the bottle tips over the first glass, a stream falls from its lip,
@@ -492,14 +496,14 @@ export const barScene: Scene = ({ isDesktop }) => {
 
       // 4. Responsibility: the events arrive as a tray of small glasses. Then the line.
       arrive(tray, { x: tokens.tray.fromX }, tokens.tray, at.tray);
-      beatIn(responsibility, at.responsibility);
+      beatIn(responsibility, at.responsibility, tokens.tray.duration);
       beatOut(responsibility, at.ice - out);
 
       //    ...and because of it, growth: the drinks are finished, ice into the second,
       //    a twist of peel onto the third. Then the line.
       arrive(ice, { y: tokens.garnish.fromY }, tokens.garnish, at.ice);
       arrive(peel, { y: tokens.garnish.fromY }, tokens.garnish, at.peel);
-      beatIn(growth, at.growth);
+      beatIn(growth, at.growth, at.peel - at.ice + tokens.garnish.duration);
       beatOut(growth, at.learning1 - out);
 
       // 5. Learning the new: the line first (it ends on a colon), then the tools land
@@ -507,7 +511,11 @@ export const barScene: Scene = ({ isDesktop }) => {
       beatIn(learning1, at.learning1);
       beatOut(learning1, at.tools - out);
       arrive(tools, { y: tokens.tools.fromY }, tokens.tools, at.tools);
-      beatIn(learning2, at.learning2);
+      beatIn(
+        learning2,
+        at.learning2,
+        tokens.tools.duration + 2 * tokens.tools.stagger,
+      );
 
       // The route leaves the counter's far end and runs on towards the next chapter.
       timeline.to(
@@ -549,5 +557,6 @@ export const barScene: Scene = ({ isDesktop }) => {
         approach.edge,
       );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
 };
