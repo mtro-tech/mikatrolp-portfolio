@@ -190,11 +190,8 @@ const playConcierge = (page: Page, position: number) =>
   });
 const playCheckOut = (page: Page, position: number) =>
   playStage(page, "[data-check-out]", position / 12, { desktop: 3, phone: 3 });
-const playAcademy = (page: Page, position: number) =>
-  playStage(page, "[data-academy]", position / 14.8, {
-    desktop: 3.7,
-    phone: 3.3,
-  });
+const playAcademy = (page: Page, moment: number) =>
+  toMoment(page, "[data-academy]", motion.academy, moment);
 
 test("Check-in plays as a held scene, one beat at a time", async ({ page }) => {
   await page.goto("/en/");
@@ -382,7 +379,7 @@ test("the route line keeps one thickness on screen", async ({ page }) => {
   await expect
     .poll(() => thickness("[data-bar] .route-line"))
     .toBeCloseTo(atLoad, 1);
-  await playAcademy(page, 1);
+  await playAcademy(page, 0);
   await expect
     .poll(() => thickness("[data-academy] .route-line"))
     .toBeCloseTo(atLoad, 1);
@@ -872,36 +869,32 @@ test("The academy plays as a held scene, objects before text", async ({
 
   // The town was built on the way in. The first line rests; the flowers have not
   // bloomed and the pin has not landed.
-  await playAcademy(page, 1.3);
+  await playAcademy(page, 0);
   await shown("[data-span]").toHaveCSS("opacity", "1");
   await expect(line(0)).toHaveCSS("opacity", "1");
   await shown("[data-flower]").toHaveCSS("opacity", "0");
   await shown("[data-pin]").toHaveCSS("opacity", "0");
 
-  // Where I am now: the pin has landed before its line rests. No book yet.
-  await playAcademy(page, 6.5);
+  // Where I am now: the pin has landed and its line rests. No book yet.
+  await playAcademy(page, 2);
   await expect(line(2)).toHaveCSS("opacity", "1");
   await shown("[data-pin]").toHaveCSS("opacity", "1");
   await expect(book).toHaveCSS("opacity", "0");
 
   // The book has been dropped and is still closed.
-  await playAcademy(page, 8.3);
+  await playAcademy(page, 3);
   await expect(book).toHaveCount(1);
   await expect(book).toHaveCSS("opacity", "1");
   await expect(cover).toHaveCSS("transform", closed);
 
-  // Objects first: the book is open before the first name is written.
-  await playAcademy(page, 9.3);
+  // It opens, and the names are written onto its pages with the opening.
+  await playAcademy(page, 4);
   await expect(cover).toHaveCSS("transform", opened);
-  await expect(names.first()).toHaveCSS("opacity", "0");
-
-  // Then the names, one at a time: the first is there, the second is not yet.
-  await playAcademy(page, 10.3);
   await expect(names.first()).toHaveCSS("opacity", "1");
-  await expect(names.nth(1)).toHaveCSS("opacity", "0");
+  await expect(names.last()).toHaveCSS("opacity", "1");
 
   // The end: all three names on the two pages, readable; the route has run on.
-  await playAcademy(page, 14.7);
+  await playAcademy(page, 5);
   await expect(names).toHaveCount(3);
   for (const name of await names.all()) {
     await expect(name).toHaveCSS("opacity", "1");

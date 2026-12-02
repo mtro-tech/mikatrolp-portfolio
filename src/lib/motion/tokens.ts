@@ -129,26 +129,43 @@ export const foundations = {
  * screen of scrolling.
  */
 export const academy = {
-  /** Screens of scrolling the scene is held for. */
-  screens: { desktop: 3.7, phone: 3.3 },
+  /** The scene's length, in quarter screens of scrolling. */
+  span: 9.6,
+  /**
+   * The moments (stage.ts: Moment): the first line; the flowers and the school; the
+   * pin; the closed book; it opens and the names are written; the route runs on.
+   */
+  moments: [
+    { at: 0.2, to: 0.9 },
+    { at: 1.8, to: 3.0 },
+    { at: 3.4, to: 4.0 },
+    { at: 5.0, to: 5.0 },
+    { at: 6.4, to: 6.7 },
+    { at: 8.0, to: 7.9 },
+  ],
+  /** Where the scene comes to rest, in quarter screens. */
+  rests: [0.8, 2.4, 4.0, 5.6, 7.0, 8.8],
   /** On the way in (of stage.approach units): the town builds, from the top down. */
   approach: { town: 0.4, water: 0.8, tower: 1.3, bridge: 1.7 },
-  /** When each thing starts, in units on the held scene's timeline. */
+  /**
+   * When each thing starts on the timeline, in units of a second. The school's line
+   * arrives with the flowers, and the names with the opening book.
+   */
   at: {
     title: 0,
     programme: 0.3,
-    flowers: 2.0,
-    school: 3.2,
-    pin: 4.9,
-    now: 5.6,
-    books: 7.3,
+    flowers: 1.3,
+    school: 1.3,
+    pin: 3.4,
+    now: 3.4,
+    books: 4.4,
     // One book: it drops, it opens, then the names are written in one by one.
-    drop: 7.6,
-    open: 8.4,
-    names: 9.4,
-    nameStep: 1.1,
-    route: 12.9,
-    end: 14.8,
+    drop: 4.4,
+    open: 5.0,
+    names: 5.2,
+    nameStep: 0.45,
+    route: 6.7,
+    end: 8,
   },
   ridge: { fromY: 40, duration: 0.6, ease: "power2.out" },
   water: { fromY: 50, duration: 0.7, ease: "power2.out" },
