@@ -1,20 +1,19 @@
 // Check-in, staged: the key, the door, the map, the languages.
 // What the reader should feel: being handed a key, the door opening into what
 // hospitality means (the one dark, intimate moment of the chapter), then stepping
-// back out to see where the journey leads. Text arrives a beat at a time, so each
-// thought gets its own moment.
+// back out to see where the journey leads.
+// Trial (2026-12): nothing here moves exactly as far as the wheel turns. Scrolling only
+// reaches moments; at each one its animation and its text start together, play in their
+// own time and finish together (the line about Toronto with the plane, the first
+// hospitality line with the door, "St. Gallen is home" with the route). Scrolling back
+// plays a moment backwards. And the scene comes to rest on its moments.
 // Idle motion (the key swaying, flecks, shimmer) is CSS, on inner elements.
 import { gsap } from "gsap";
 import type { Scene } from "../../lib/motion";
-import {
-  beatMoves,
-  holdStage,
-  toneHeader,
-  visible,
-} from "../../lib/motion/stage";
+import { cues, holdStage, onTime, visible } from "../../lib/motion/stage";
 import { checkIn as tokens, stage } from "../../lib/motion/tokens";
 
-// Scroll-drawn paths declare pathLength="1000" (CheckInScene.astro).
+// Drawn paths declare pathLength="1000" (CheckInScene.astro).
 const ROUTE_LENGTH = 1000;
 
 export const checkInScene: Scene = ({ isDesktop }) => {
@@ -52,8 +51,12 @@ export const checkInScene: Scene = ({ isDesktop }) => {
   const tagsLabel = one("[data-tags-label]");
   const tags = all("[data-tag]");
   const tagsRail = one(".tags");
+  const header = document.querySelector<HTMLElement>("header");
 
   const { at } = tokens;
+  // How long a line takes to leave: the next one waits that long, so two lines are
+  // never in the same place at once.
+  const out = stage.beatOut.seconds;
 
   // The dark scene grows from the keyhole. Where that is, and how large the circle
   // must get to reach the farthest corner, depends on the screen.
@@ -70,146 +73,141 @@ export const checkInScene: Scene = ({ isDesktop }) => {
     return { x, y, scale: (reach / 50) * 1.05 };
   };
 
-  return holdStage(
+  let releaseCues: (() => void) | undefined;
+  let toneCall: gsap.core.Tween | undefined;
+  const releaseStage = holdStage(
     frame,
     isDesktop ? tokens.screens.desktop : tokens.screens.phone,
     (timeline) => {
-      const { beatIn, beatOut } = beatMoves(timeline);
+      const { show, hide, beatIn, beatOut, release } = cues(timeline);
+      releaseCues = release;
 
       // 1. How it began. The key is already hanging there as the scene arrives.
       beatIn(title, at.title);
       beatIn(began[0], at.began1);
-      beatOut(began[0], at.plane - stage.beatOut.duration);
-      beatIn(began[1], at.began2);
 
-      // The plane to Toronto crosses while the second beat is up.
+      // 2. Toronto: the plane crosses and its line arrives with it. Both take the
+      //    same time and are done together.
+      const crossing = {
+        duration: tokens.plane.seconds,
+        ease: tokens.plane.ease,
+      };
       if (plane && trail) {
+        // The plane starts below the frame and ends above it (a little beyond both
+        // ends of its trail), so it needs no fading; the trail is undrawn until it flies.
         const dx = Number(plane.dataset.dx);
         const dy = Number(plane.dataset.dy);
-        timeline
-          .set([plane, trail], { autoAlpha: 1 }, at.plane)
-          .fromTo(
-            trail,
-            { strokeDashoffset: ROUTE_LENGTH },
-            {
-              strokeDashoffset: 0,
-              duration: tokens.plane.duration,
-              ease: tokens.plane.ease,
-            },
-            at.plane,
-          )
-          .fromTo(
-            plane,
-            { x: 0, y: 0 },
-            {
-              x: dx,
-              y: dy,
-              duration: tokens.plane.duration,
-              ease: tokens.plane.ease,
-            },
-            at.plane,
-          )
-          .to(
-            [plane, trail],
-            { autoAlpha: 0, duration: stage.beatOut.duration },
-            at.turn - stage.beatOut.duration,
-          );
-      }
-
-      beatOut(began[1], at.turn - stage.beatOut.duration);
-      beatOut(title, at.turn - stage.beatOut.duration);
-
-      // 2. The key turns and the door opens into the dark scene.
-      timeline.to(
-        keyTurn,
-        {
-          rotation: tokens.turn.rotation,
-          // The ring's centre: the group's box is 88 × 256 with the ring at the top.
-          transformOrigin: "50% 17.19%",
-          duration: tokens.turn.duration,
-          ease: tokens.turn.ease,
-        },
-        at.turn,
-      );
-      if (backdrop) {
-        timeline
-          .set(backdrop, { left: () => door().x, top: () => door().y }, at.door)
-          .fromTo(
-            backdrop,
-            { scale: 0 },
-            {
-              scale: () => door().scale,
-              duration: tokens.door.duration,
-              ease: tokens.door.ease,
-            },
-            at.door,
-          );
-      }
-      // The header joins the dark scene once the circle has reached it, and leaves
-      // as the circle pulls back (reachesHeader: that share of the door's opening).
-      const reach = tokens.door.duration * tokens.door.reachesHeader;
-      if (backdrop) {
-        toneHeader(
-          timeline,
-          "ink",
-          at.door + reach,
-          at.close + tokens.door.duration - reach,
-        );
-      }
-      timeline.fromTo(
-        flecks,
-        { autoAlpha: 0 },
-        { autoAlpha: 1, duration: tokens.door.duration },
-        at.door + tokens.door.duration / 2,
-      );
-
-      // What good hospitality means: the lines gather one by one and stay.
-      lines.forEach((line, index) =>
-        beatIn(line, at.meaning + index * at.meaningStep),
-      );
-      beatOut(lines, at.promise - stage.beatOut.duration);
-      beatIn(promise, at.promise);
-      beatOut(promise, at.close - stage.beatOut.duration);
-
-      // 3. The door closes back into the keyhole and the key turns home.
-      timeline.to(
-        flecks,
-        { autoAlpha: 0, duration: stage.beatOut.duration },
-        at.close,
-      );
-      if (backdrop) {
-        timeline.to(
-          backdrop,
+        show(
+          plane,
+          at.plane,
+          { autoAlpha: 1, x: dx * -0.35, y: dy * -0.35 },
           {
-            scale: 0,
-            duration: tokens.door.duration,
-            ease: tokens.door.ease,
+            x: dx * 1.1,
+            y: dy * 1.1,
+            ...crossing,
           },
-          at.close,
         );
+        show(
+          trail,
+          at.plane,
+          { autoAlpha: 1, strokeDashoffset: ROUTE_LENGTH },
+          { strokeDashoffset: 0, ...crossing },
+        );
+        hide(trail, at.door, { autoAlpha: 0 });
       }
-      timeline.to(
-        keyTurn,
-        {
-          rotation: 0,
-          transformOrigin: "50% 17.19%",
-          duration: tokens.turn.duration,
-          ease: tokens.turn.ease,
-        },
-        at.close + tokens.door.duration / 2,
-      );
+      beatOut(began[0], at.plane);
+      beatIn(began[1], at.plane, {
+        delay: out,
+        duration: crossing.duration - out,
+      });
 
-      // The map unfolds (on phones it takes the key's place) and the route crosses it.
-      if (mapDrawing) timeline.set(mapDrawing, { autoAlpha: 1 }, 0);
-      if (keyLayer) {
-        timeline.to(
-          keyLayer,
-          { autoAlpha: 0, duration: stage.beatOut.duration },
-          at.map - stage.beatOut.duration,
+      // 3. The key turns and the door opens into the dark scene. The hospitality
+      //    lines follow by themselves, the first one arriving as the door is open.
+      beatOut(began[1], at.door);
+      beatOut(title, at.door);
+      // The ring's centre: the group's box is 88 × 256 with the ring at the top.
+      const turning = { transformOrigin: "50% 17.19%", ...tokens.turn };
+      show(
+        keyTurn,
+        at.door,
+        { rotation: 0, transformOrigin: "50% 17.19%" },
+        turning,
+      );
+      hide(keyTurn, at.close, { ...turning, rotation: 0 });
+      const opening = {
+        duration: tokens.door.duration,
+        ease: tokens.door.ease,
+      };
+      if (backdrop) {
+        show(
+          backdrop,
+          at.door,
+          { scale: 0 },
+          {
+            left: () => door().x,
+            top: () => door().y,
+            scale: () => door().scale,
+            ...opening,
+          },
         );
+        hide(backdrop, at.close, { scale: 0, ...opening });
+        // The header joins the dark scene once the circle has reached it, and leaves
+        // as the circle pulls back (reachesHeader: that share of the door's opening).
+        let dark = false;
+        // Only take back a colour this scene gave (other scenes use ink too).
+        let given = false;
+        onTime(timeline, (time) => {
+          const now = time >= at.door && time < at.close;
+          if (now === dark || !header) return;
+          dark = now;
+          toneCall?.kill();
+          const wait =
+            tokens.door.duration *
+            (now ? tokens.door.reachesHeader : 1 - tokens.door.reachesHeader);
+          toneCall = gsap.delayedCall(wait, () => {
+            if (now) {
+              header.dataset.tone = "ink";
+              given = true;
+            } else if (given) {
+              given = false;
+              delete header.dataset.tone;
+            }
+          });
+        });
       }
-      timeline.fromTo(
+      show(flecks, at.door, { autoAlpha: 0 }, { autoAlpha: 1, ...opening });
+      hide(flecks, at.close, { autoAlpha: 0 });
+      lines.forEach((line, index) => {
+        const delay = tokens.lines.first + index * tokens.lines.step;
+        beatIn(line, at.door, {
+          delay,
+          // The first line is done exactly when the door is.
+          duration:
+            index === 0 ? tokens.door.duration - delay : stage.beatIn.seconds,
+        });
+        beatOut(line, at.promise);
+      });
+      beatIn(promise, at.promise, { delay: out });
+
+      // 4. The door closes back into the keyhole, the key turns home, and the map
+      //    unfolds (on phones it takes the key's place).
+      beatOut(promise, at.close);
+      if (mapDrawing) gsap.set(mapDrawing, { autoAlpha: 1 });
+      if (keyLayer) {
+        show(
+          keyLayer,
+          0,
+          { autoAlpha: 1 },
+          { autoAlpha: 1, duration: 0, ease: "none" },
+        );
+        hide(keyLayer, at.close, {
+          autoAlpha: 0,
+          delay: tokens.door.duration * 0.5,
+        });
+      }
+      show(
         map,
+        at.close,
         {
           autoAlpha: 0,
           scale: tokens.map.fromScale,
@@ -222,65 +220,84 @@ export const checkInScene: Scene = ({ isDesktop }) => {
           rotation: 0,
           duration: tokens.map.duration,
           ease: tokens.map.ease,
+          delay: tokens.door.duration * 0.6,
         },
-        at.map,
       );
-      timeline.fromTo(
+
+      // 5. The route crosses the map, and "St. Gallen is home" arrives with it: both
+      //    take the same time. St. Gallen's marker pops as the line leaves it; the pin
+      //    drops onto Lucerne as the line arrives, and its brass ring starts to breathe.
+      const drawing = {
+        duration: tokens.route.seconds,
+        ease: tokens.route.ease,
+      };
+      show(
         route,
-        { strokeDashoffset: ROUTE_LENGTH },
-        { strokeDashoffset: 0, duration: tokens.route.duration },
         at.route,
+        { strokeDashoffset: ROUTE_LENGTH },
+        { strokeDashoffset: 0, ...drawing },
       );
-      // St. Gallen's marker pops as the line leaves it; the pin drops onto Lucerne as
-      // the line arrives, and its brass ring starts to breathe.
-      timeline.fromTo(
+      show(
         markers,
+        at.route,
         { scale: 0, transformOrigin: "50% 50%" },
-        { scale: 1, duration: 0.3, ease: "back.out(3)" },
-        at.route + tokens.route.duration * 0.12,
+        { scale: 1, ...tokens.marker, delay: drawing.duration * 0.12 },
       );
-      timeline
-        .fromTo(
-          pin,
-          { autoAlpha: 0, y: tokens.pin.fromY },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: tokens.pin.duration,
-            ease: tokens.pin.ease,
-          },
-          at.route + tokens.route.duration * 0.58,
-        )
-        .fromTo(halo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, ">");
+      const landing = drawing.duration * 0.62;
+      show(
+        pin,
+        at.route,
+        { autoAlpha: 0, y: tokens.pin.fromY },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: tokens.pin.duration,
+          ease: tokens.pin.ease,
+          delay: landing,
+        },
+      );
+      show(
+        halo,
+        at.route,
+        { autoAlpha: 0 },
+        {
+          autoAlpha: 1,
+          duration: 0.3,
+          ease: "none",
+          delay: landing + tokens.pin.duration,
+        },
+      );
+      beatIn(leg[0], at.route, drawing);
+      beatOut(leg[0], at.leg2);
+      beatIn(leg[1], at.leg2, { delay: out });
 
-      beatIn(leg[0], at.leg1);
-      beatOut(leg[0], at.leg2 - stage.beatOut.duration);
-      beatIn(leg[1], at.leg2);
-
-      // 4. The languages drop onto their rail and swing to rest.
+      // 6. The languages drop onto their rail and swing to rest.
       // Phones have room for one thing at a time: the last beat makes way for the tags.
-      if (!isDesktop) beatOut(leg[1], at.tags - stage.beatOut.duration);
-      beatIn([tagsLabel, tagsRail], at.tags);
-      timeline.fromTo(
+      const after = isDesktop ? 0 : out;
+      if (!isDesktop) beatOut(leg[1], at.tags);
+      beatIn(tagsLabel, at.tags, { delay: after });
+      beatIn(tagsRail, at.tags, { delay: after });
+      show(
         tags,
+        at.tags,
         {
           opacity: 0,
           y: tokens.tags.fromY,
           rotation: tokens.tags.fromRotation,
         },
-        {
-          opacity: 1,
-          y: 0,
-          rotation: 0,
-          duration: tokens.tags.duration,
-          ease: tokens.tags.ease,
-          stagger: tokens.tags.stagger,
-        },
-        at.tags + 0.1,
+        { opacity: 1, y: 0, rotation: 0, delay: after + 0.15, ...tokens.tags },
       );
 
-      // A short rest at the end, so the last beat can be read before the scene lets go.
+      // The scene's length: the last moment rests before the scene lets go.
       timeline.set({}, {}, at.end);
     },
+    undefined,
+    { scrub: tokens.scrub, rests: tokens.rests },
   );
+
+  return () => {
+    releaseStage();
+    toneCall?.kill();
+    releaseCues?.();
+  };
 };

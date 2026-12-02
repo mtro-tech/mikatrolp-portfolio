@@ -73,7 +73,7 @@ export const academyScene: Scene = ({ isDesktop }) => {
 
   return holdStage(
     frame,
-    isDesktop ? tokens.screens.desktop : tokens.screens.phone,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
       const arrive = arriveOn(timeline);
@@ -103,7 +103,11 @@ export const academyScene: Scene = ({ isDesktop }) => {
         { autoAlpha: 1, duration: tokens.flowers.duration },
         at.flowers + tokens.flowers.stagger * flowers.length,
       );
-      beatIn(school, at.school);
+      beatIn(
+        school,
+        at.school,
+        tokens.flowers.stagger * flowers.length + tokens.flowers.duration,
+      );
       beatOut(school, at.pin - out);
 
       // 3. Where I am now: the pin drops onto the bridge and bounces to rest.
@@ -197,5 +201,6 @@ export const academyScene: Scene = ({ isDesktop }) => {
         approach.bridge,
       );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
 };

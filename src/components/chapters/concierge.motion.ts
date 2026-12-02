@@ -8,8 +8,8 @@
 // browser window on the desk, and two empty frames for what follows.
 // The desk and the bell are ready when the chapter scrolls into view, so the route
 // never arrives at an empty page.
-// Pace (CLAUDE.md §4): in every moment the objects move first, then the line arrives,
-// then it rests.
+// Nothing follows the wheel: scrolling reaches moments, and each plays in its own
+// time (tokens: moments). A line that belongs to an animation arrives with it.
 // Idle motion (nodes, pulses, the bell's shine, the cursor) is CSS, on inner elements.
 import type { Scene } from "../../lib/motion";
 import {
@@ -91,7 +91,7 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
 
   return holdStage(
     frame,
-    isDesktop ? tokens.screens.desktop : tokens.screens.phone,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
       const arrive = arriveOn(timeline);
@@ -116,6 +116,13 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
             );
         });
       };
+
+      // How long a set of traces takes to draw itself, its last node included: a
+      // line that belongs to the set arrives over the same time.
+      const drawingOf = (set: string) =>
+        (all(`[data-trace="${set}"]`).length - 1) * tokens.trace.stagger +
+        tokens.trace.duration +
+        tokens.trace.node;
 
       // 1. The question. The route has arrived on the bell: it rings.
       timeline
@@ -189,14 +196,14 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
         at.trunk,
       );
       drawTraces("spread", at.circuit);
-      beatIn(how, at.how);
+      beatIn(how, at.how, drawingOf("spread"));
       beatOut(how, at.key - out);
 
       // 3. People first: the room key appears in the middle of the circuit, and the
       //    next traces bend around it. None crosses it.
       arrive(keyStage, { y: tokens.key.fromY }, tokens.key, at.key);
       drawTraces("around", at.around);
-      beatIn(people, at.people);
+      beatIn(people, at.people, drawingOf("around"));
       beatOut(people, at.close - out);
 
       // 4. Behind the scenes: the dark closes back into the bell, the dome comes
@@ -248,7 +255,11 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
           { autoAlpha: 1, duration: tokens.trace.node },
           at.behind1 - tokens.trace.node,
         );
-      beatIn(behind1, at.behind1);
+      beatIn(
+        behind1,
+        at.behind1,
+        tokens.wiring.duration + 2 * tokens.wiring.stagger,
+      );
       beatOut(behind1, at.behind2 - out);
       beatIn(behind2, at.behind2);
       beatOut(behind2, at.project - out);
@@ -268,7 +279,7 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
         { ...tokens.browser, stagger: tokens.browser.stagger },
         at.frames,
       );
-      beatIn(more, at.more);
+      beatIn(more, at.more, tokens.browser.duration + tokens.browser.stagger);
 
       // 6. The route leaves the circuit and runs on towards the last chapter.
       timeline.to(
@@ -291,5 +302,6 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
         approach.bell,
       );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
 };

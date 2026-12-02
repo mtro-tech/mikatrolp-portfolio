@@ -20,6 +20,9 @@ const root = document.documentElement;
 const media = gsap.matchMedia();
 let lenis: Lenis | undefined;
 
+/** The page's one Lenis instance, while motion is on. */
+export const smoothScroll = () => lenis;
+
 const tick = (time: number) => lenis?.raf(time * 1000);
 
 function start(scenes: Scene[]) {

@@ -14,6 +14,7 @@
 import type { Scene } from "../../lib/motion";
 import {
   beatMoves,
+  cues,
   holdStage,
   toneHeader,
   undrawnAfter,
@@ -131,9 +132,10 @@ export const flightScene: Scene = ({ isDesktop }) => {
         position,
       );
 
+  let releaseCues: (() => void) | undefined;
   const release = holdStage(
     frame,
-    isDesktop ? tokens.screens.desktop : tokens.screens.phone,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
       const arrive = arriveOn(timeline);
@@ -208,8 +210,12 @@ export const flightScene: Scene = ({ isDesktop }) => {
         },
         at.takeOff,
       );
-      beatIn(benchmark, at.benchmark);
-      beatOut(benchmark, at.dawn - out);
+      // The night line is inside the stretch that follows the scroll, so it must
+      // not: it starts at its point and plays by itself, never left half shown.
+      const lineCues = cues(timeline);
+      releaseCues = lineCues.release;
+      lineCues.beatIn(benchmark, at.benchmark);
+      lineCues.beatOut(benchmark, at.dawn - out);
 
       // 4. Descent: the sky opens again, the harbour's water slides in, and the
       //    skyline rises tower by tower, like St. Gallen in the hero.
@@ -297,7 +303,12 @@ export const flightScene: Scene = ({ isDesktop }) => {
         },
         at.windows,
       );
-      beatIn(learn1, at.learn1);
+      beatIn(
+        learn1,
+        at.learn1,
+        tokens.windows.duration +
+          tokens.windows.stagger * (all("[data-window]").length - 1),
+      );
       beatOut(learn1, at.learn2 - out);
       beatIn(learn2, at.learn2);
 
@@ -336,6 +347,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
         approach.plane,
       );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
   // Before either timeline is built the strip must already be at its start: the
   // finished drawing (slid to the skyline) is only for the motion-off version.
@@ -345,6 +357,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
   // the strip to the skyline again and park the plane where it lands.
   return () => {
     release();
+    releaseCues?.();
     world.setAttribute("transform", drawn.world);
     plane.setAttribute("transform", drawn.plane);
     path.style.strokeDashoffset = "";
