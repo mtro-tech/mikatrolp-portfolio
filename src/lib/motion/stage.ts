@@ -161,7 +161,8 @@ export function holdStage(
   const remeasure = () => {
     if (!stepped) return;
     const time = timeline.time();
-    timeline.time(0).invalidate().time(time);
+    // Silently: rewinding must not fire the scene's own callbacks (the header's colour).
+    timeline.time(0, true).invalidate().time(time, true);
   };
 
   let unrest: (() => void) | undefined;
@@ -288,9 +289,18 @@ export function toneHeader(
 ) {
   const header = document.querySelector("header");
   if (!header) return;
+  // A scene only takes back a colour it gave: several scenes use the same one, and
+  // their timelines are rendered at other moments too (when they are built, and
+  // after the page is re-measured).
+  let given = false;
   onTime(timeline, (time) => {
-    if (time >= from && time < to) header.dataset.tone = tone;
-    else if (header.dataset.tone === tone) delete header.dataset.tone;
+    if (time >= from && time < to) {
+      header.dataset.tone = tone;
+      given = true;
+    } else if (given) {
+      given = false;
+      if (header.dataset.tone === tone) delete header.dataset.tone;
+    }
   });
 }
 

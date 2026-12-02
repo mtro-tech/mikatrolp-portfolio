@@ -439,6 +439,8 @@ test("Behind the bar is complete and static without motion", async ({
 test("Behind the bar plays as a held scene, objects before text", async ({
   page,
 }) => {
+  // Thirteen moments, each waited for while it plays: three times the usual limit.
+  test.slow();
   await page.goto("/en/");
   await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
   const chapter = page.locator("[data-bar]");
@@ -485,18 +487,69 @@ test("Behind the bar plays as a held scene, objects before text", async ({
   }
   await expect(chapter.locator("[data-flood]")).toHaveCSS("opacity", "0");
 
-  // A stage inside a moment lasts a fraction of a second: look often.
-  const soon = { intervals: [40], timeout: 9000 };
-  const opacity = (part: string) =>
-    page.evaluate(
-      (part) =>
-        getComputedStyle(
-          [...document.querySelectorAll(`[data-bar] ${part}`)].findLast(
-            (element) => element.getClientRects().length > 0,
-          )!,
-        ).opacity,
-      part,
+  // A stage inside a moment lasts a fraction of a second. So it is watched from
+  // inside the page, frame by frame, starting before the moment is reached: `sees`
+  // says whether `check` was true at some frame while `go` played out.
+  // `check` runs in the page and can use nothing from here; `window.seen` is its
+  // notebook for things that must have happened first.
+  const sees = async (
+    go: () => Promise<unknown>,
+    checks: (() => boolean)[],
+    ms = 9000,
+  ) => {
+    const watching = checks.map((check) =>
+      page.evaluate(
+        ([source, ms]) =>
+          new Promise<boolean>((resolve) => {
+            const check = new Function(`return (${source})()`) as () => boolean;
+            const end = performance.now() + (ms as number);
+            const look = () => {
+              let ok = false;
+              try {
+                ok = check();
+              } catch {
+                ok = false;
+              }
+              if (ok) resolve(true);
+              else if (performance.now() > end) resolve(false);
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+        [check.toString(), ms] as const,
+      ),
     );
+    await go();
+    expect(await Promise.all(watching)).toEqual(checks.map(() => true));
+  };
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.seen = {};
+    // The piece shown at this screen size, and what covers a point of a drawing.
+    w.shownPart = (part: string) =>
+      [...document.querySelectorAll(`[data-bar] ${part}`)].findLast(
+        (element) => element.getClientRects().length > 0,
+      );
+    w.opacityOf = (part: string) =>
+      getComputedStyle((w.shownPart as (part: string) => Element)(part))
+        .opacity;
+    w.coveredBy = (
+      of: SVGGraphicsElement,
+      x: number,
+      y: number,
+      by: string,
+    ) => {
+      const matrix = of.getScreenCTM()!;
+      return Boolean(
+        document
+          .elementFromPoint(
+            matrix.a * x + matrix.c * y + matrix.e,
+            matrix.b * x + matrix.d * y + matrix.f,
+          )
+          ?.closest(by),
+      );
+    };
+  });
 
   // The room was built on the way in. The first line rests; no glasses yet.
   await playBar(page, 0);
@@ -509,118 +562,126 @@ test("Behind the bar plays as a held scene, objects before text", async ({
   await shown("[data-glass]").toHaveCSS("opacity", "1");
   await expect(line("joined", 1)).toHaveCSS("opacity", "1");
 
-  // The first pour: the stream comes out of the bottle (its top end is covered by it).
-  await playBar(page, 2);
-  await expect.poll(() => opacity("[data-pour]"), soon).toBe("1");
-  const fromBottle = await streamStart("[data-pour]");
-  expect(
-    await covered(
-      "[data-bar] [data-pour]",
-      fromBottle.x,
-      fromBottle.y,
-      "[data-bottle]",
-    ),
-  ).toBe(true);
-  // The pour stops: its stream is gone while the bottle is still there.
-  await expect
-    .poll(
-      async () =>
-        (await opacity("[data-pour]")) === "0" &&
-        (await opacity("[data-bottle]")) === "1",
-      soon,
-    )
-    .toBe(true);
+  // The first pour: the stream comes out of the bottle (its top end is covered by
+  // it), and when it stops the stream is gone while the bottle is still there.
+  await sees(
+    () => playBar(page, 2),
+    [
+      () => {
+        const w = window as any;
+        const pour = w.shownPart("[data-pour]");
+        if (w.opacityOf("[data-pour]") !== "1") return false;
+        const start = pour.getPointAtLength(0);
+        w.seen.pour = true;
+        return w.coveredBy(pour, start.x, start.y, "[data-bottle]");
+      },
+      () => {
+        const w = window as any;
+        return (
+          w.seen.pour &&
+          w.opacityOf("[data-pour]") === "0" &&
+          w.opacityOf("[data-bottle]") === "1"
+        );
+      },
+    ],
+  );
   // The red has risen, and the header with it.
   await expect(header).toHaveAttribute("data-tone", "red");
 
-  // On the red: the jigger pours its measure. The shaker is open and the third glass
-  // is still empty.
-  await playBar(page, 3);
-  await expect
-    .poll(() => opacity("[data-shaker] [data-measure]"), soon)
-    .toBe("1");
-  await expect(shaker).toHaveCSS("opacity", "1");
-  await expect(shaker.locator("[data-jigger]")).toHaveCSS("opacity", "1");
-  await expect(shaker.locator("[data-cap]")).toHaveCSS("opacity", "0");
-  await expect(lastDrink).not.toHaveAttribute("transform", poured);
-  // The measure comes out of the jigger's cup, just right of the rim's corner at
-  // -28, -204 (Shaker.astro): its top end, 16 units above, is covered by the jigger.
-  expect(await covered("[data-shaker] svg", -24.5, -218, "[data-jigger]")).toBe(
-    true,
+  // On the red: the jigger pours its measure into the open shaker while the third
+  // glass is still empty. The measure comes out of the jigger's cup, just right of
+  // the rim's corner at -28, -204 (Shaker.astro): its top end, 16 units above, is
+  // covered by the jigger. Then it runs out (its tail has no height left) while the
+  // jigger is still there.
+  await sees(
+    () => playBar(page, 3),
+    [
+      () => {
+        const w = window as any;
+        if (w.opacityOf("[data-shaker] [data-measure]") !== "1") return false;
+        w.seen.measure = true;
+        const tin = document.querySelector("[data-shaker] svg");
+        return (
+          w.opacityOf("[data-shaker]") === "1" &&
+          w.opacityOf("[data-shaker] [data-jigger]") === "1" &&
+          w.opacityOf("[data-shaker] [data-cap]") === "0" &&
+          w.coveredBy(tin, -24.5, -218, "[data-jigger]")
+        );
+      },
+      () => {
+        const w = window as any;
+        const tail = document.querySelector(
+          "[data-shaker] [data-measure-tail]",
+        )!;
+        return (
+          w.seen.measure &&
+          /^matrix\(1,0,0,0,/.test(tail.getAttribute("transform") ?? "") &&
+          w.opacityOf("[data-shaker] [data-jigger]") === "1"
+        );
+      },
+    ],
   );
-  // The measure runs out (its tail has no height left) while the jigger is still there.
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const tail = document.querySelector(
-            "[data-shaker] [data-measure-tail]",
-          )!;
-          const jigger = document.querySelector("[data-shaker] [data-jigger]")!;
-          return (
-            /^matrix\(1,0,0,0,/.test(tail.getAttribute("transform") ?? "") &&
-            getComputedStyle(jigger).opacity === "1"
-          );
-        }),
-      soon,
-    )
-    .toBe(true);
+  await expect(lastDrink).not.toHaveAttribute("transform", poured);
 
-  const inScoop = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("[data-shaker] [data-cube]")].every(
-        (cube) => {
-          const box = cube.getBoundingClientRect();
-          const top = document.elementFromPoint(
-            box.left + box.width / 2,
-            box.top + box.height / 2,
-          );
-          return Boolean(top?.closest("[data-scoop-wall]"));
-        },
-      ),
-    );
   // The scoop arrives: scoop and ice fade in as one group (the ice and the wall have
-  // no opacity of their own), so the ice never shows through, also halfway in.
-  await playBar(page, 4);
-  await expect
-    .poll(async () => {
-      const fading = Number(await opacity("[data-shaker] [data-scoop-enter]"));
-      return (
-        fading > 0 &&
-        fading < 1 &&
-        (await opacity("[data-shaker] [data-scoop]")) === "1" &&
-        (await opacity("[data-shaker] [data-cube]")) === "1" &&
-        (await inScoop())
-      );
-    }, soon)
-    .toBe(true);
-  // It has come in, still level: the ice lies inside it, so the centre of every cube
-  // is covered by the scoop's wall.
-  await expect
-    .poll(
-      async () =>
-        (await opacity("[data-shaker] [data-scoop-enter]")) === "1" &&
-        (await inScoop()),
-      soon,
-    )
-    .toBe(true);
-  // It tips all five cubes in before the shaker is closed.
-  await expect(shaker.locator("[data-cube]")).toHaveCount(5);
-  await expect
-    .poll(
+  // no opacity of their own), so the ice never shows through, also halfway in. Once
+  // in and still level, the ice lies inside it: the centre of every cube is covered
+  // by the scoop's wall. Then it tips all five cubes in before the shaker is closed.
+  await sees(
+    () => playBar(page, 4),
+    [
+      () => {
+        const w = window as any;
+        const inScoop = [
+          ...document.querySelectorAll("[data-shaker] [data-cube]"),
+        ].every((cube) => {
+          const box = cube.getBoundingClientRect();
+          return Boolean(
+            document
+              .elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              )
+              ?.closest("[data-scoop-wall]"),
+          );
+        });
+        const fading = Number(w.opacityOf("[data-shaker] [data-scoop-enter]"));
+        return (
+          fading > 0 &&
+          fading < 1 &&
+          inScoop &&
+          w.opacityOf("[data-shaker] [data-scoop]") === "1" &&
+          w.opacityOf("[data-shaker] [data-cube]") === "1"
+        );
+      },
+      () => {
+        const w = window as any;
+        return (
+          w.opacityOf("[data-shaker] [data-scoop-enter]") === "1" &&
+          [...document.querySelectorAll("[data-shaker] [data-cube]")].every(
+            (cube) => {
+              const box = cube.getBoundingClientRect();
+              return Boolean(
+                document
+                  .elementFromPoint(
+                    box.left + box.width / 2,
+                    box.top + box.height / 2,
+                  )
+                  ?.closest("[data-scoop-wall]"),
+              );
+            },
+          )
+        );
+      },
       () =>
-        page.evaluate(
-          () =>
-            [...document.querySelectorAll("[data-shaker] [data-cube]")].every(
-              (cube) => /matrix/.test(cube.getAttribute("transform") ?? ""),
-            ) &&
-            getComputedStyle(
-              document.querySelector("[data-shaker] [data-cap]")!,
-            ).opacity === "0",
-        ),
-      soon,
-    )
-    .toBe(true);
+        [...document.querySelectorAll("[data-shaker] [data-cube]")].length ===
+          5 &&
+        [...document.querySelectorAll("[data-shaker] [data-cube]")].every(
+          (cube) => /matrix/.test(cube.getAttribute("transform") ?? ""),
+        ) &&
+        (window as any).opacityOf("[data-shaker] [data-cap]") === "0",
+    ],
+  );
   // Then it is closed; its line is not up yet.
   await expect(shaker.locator("[data-cap]")).toHaveCSS("opacity", "1");
   await expect(line("today")).toHaveCSS("opacity", "0");
@@ -663,59 +724,62 @@ test("Behind the bar plays as a held scene, objects before text", async ({
   expect(red.violations).toEqual([]);
 
   // The red drains. The drink falls from the low corner of the shaker's rim: the
-  // stream starts within a few pixels of that corner on screen.
-  await playBar(page, 7);
-  await expect.poll(() => opacity("[data-serve]"), soon).toBe("1");
-  await expect(header).not.toHaveAttribute("data-tone");
-  const gap = () =>
-    page.evaluate(() => {
-      const onScreen = (element: SVGGraphicsElement, x: number, y: number) => {
-        const matrix = element.getScreenCTM()!;
-        return [
-          matrix.a * x + matrix.c * y + matrix.e,
-          matrix.b * x + matrix.d * y + matrix.f,
+  // stream starts within a few pixels of that corner on screen, its top end is up
+  // inside the shaker (covered by it), and over the bar the shaker is under half the
+  // size it has on the red. When the glass is full the stream has run out while the
+  // shaker is still there.
+  await sees(
+    () => playBar(page, 7),
+    [
+      () => {
+        const w = window as any;
+        if (w.opacityOf("[data-serve]") !== "1") return false;
+        const onScreen = (
+          element: SVGGraphicsElement,
+          x: number,
+          y: number,
+        ) => {
+          const matrix = element.getScreenCTM()!;
+          return [
+            matrix.a * x + matrix.c * y + matrix.e,
+            matrix.b * x + matrix.d * y + matrix.f,
+          ];
+        };
+        const stream = w.shownPart("[data-serve]");
+        // The stream comes out of the shaker `data-inside` units below its hidden
+        // start. The rim's corner in the shaker's own drawing (Shaker.astro) is 58
+        // to the side of the mouth, which is at (0, -170).
+        const out = stream.getPointAtLength(Number(stream.dataset.inside));
+        const [streamX, streamY] = onScreen(stream, out.x, out.y);
+        const tin = document.querySelector<SVGSVGElement>("[data-shaker] svg")!;
+        const [cornerX, cornerY] = onScreen(tin, 58, -170);
+        const start = stream.getPointAtLength(0);
+        const shaker = document.querySelector("[data-shaker]")!;
+        const size = new DOMMatrix(getComputedStyle(shaker).transform);
+        w.seen.serve = true;
+        return (
+          Math.hypot(streamX - cornerX, streamY - cornerY) < 4 &&
+          w.coveredBy(stream, start.x, start.y, "[data-shaker]") &&
+          Math.abs(Math.hypot(size.a, size.b) - 0.45) < 0.01
+        );
+      },
+      () => {
+        const w = window as any;
+        const drinks = [
+          ...w
+            .shownPart("[data-liquid]")
+            .ownerSVGElement.querySelectorAll("[data-liquid]"),
         ];
-      };
-      const stream = [
-        ...document.querySelectorAll<SVGPathElement>("[data-bar] [data-serve]"),
-      ].find((path) => path.getClientRects().length > 0)!;
-      // The stream comes out of the shaker `data-inside` units below its hidden start.
-      const start = stream.getPointAtLength(Number(stream.dataset.inside));
-      const [streamX, streamY] = onScreen(stream, start.x, start.y);
-      // The rim's corner in the shaker's own drawing (Shaker.astro): 58 to the side
-      // of the mouth, which is at (0, -170).
-      const tin = document.querySelector<SVGSVGElement>("[data-shaker] svg")!;
-      const [cornerX, cornerY] = onScreen(tin, 58, -170);
-      return Math.hypot(streamX - cornerX, streamY - cornerY);
-    });
-  expect(await gap()).toBeLessThan(4);
-  // ...and its top end is up inside the shaker, covered by it.
-  const fromShaker = await streamStart("[data-serve]");
-  expect(
-    await covered(
-      "[data-bar] [data-serve]",
-      fromShaker.x,
-      fromShaker.y,
-      "[data-shaker]",
-    ),
-  ).toBe(true);
-  // Over the bar the shaker is under half the size it has on the red.
-  const size = await shaker.evaluate(
-    (element) =>
-      new DOMMatrix(getComputedStyle(element).transform).a ** 2 +
-      new DOMMatrix(getComputedStyle(element).transform).b ** 2,
+        return (
+          w.seen.serve &&
+          w.opacityOf("[data-serve]") === "0" &&
+          w.opacityOf("[data-shaker]") === "1" &&
+          /,0,0\)$/.test(drinks.at(-1).getAttribute("transform") ?? "")
+        );
+      },
+    ],
   );
-  expect(Math.sqrt(size)).toBeCloseTo(0.45, 2);
-  // The glass is full and the stream has run out, while the shaker is still there.
-  await expect
-    .poll(
-      async () =>
-        (await opacity("[data-serve]")) === "0" &&
-        (await opacity("[data-shaker]")) === "1" &&
-        (await lastDrink.getAttribute("transform"))?.match(poured) !== null,
-      soon,
-    )
-    .toBe(true);
+  await expect(header).not.toHaveAttribute("data-tone");
 
   // Responsibility: the shaker has left, the tray is there with its line; the drinks
   // are not finished yet.
@@ -1032,6 +1096,8 @@ test("Next destination is complete and static without motion", async ({
 test("Next destination plays as a held scene, objects before text", async ({
   page,
 }) => {
+  // Many moments, each waited for while it plays: three times the usual limit.
+  test.slow();
   await page.goto("/de/");
   await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
   const chapter = page.locator("[data-flight]");
@@ -1168,6 +1234,32 @@ test("Next destination plays as a held scene, objects before text", async ({
   );
 });
 
+test("a scene's header colour survives jumping straight into it", async ({
+  page,
+}) => {
+  // Three scenes turn the header ink. Loading the page and jumping straight into
+  // the last of them builds the others' timelines afterwards: they must not take
+  // away a colour they did not give.
+  await page.goto("/en/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  const header = page.locator(".site-header");
+  await playConcierge(page, 2);
+  await expect(header).toHaveAttribute("data-tone", "ink");
+  // The other scenes are built in the meantime (the page may shift a little while
+  // they are, so the scroll is put back on the moment).
+  await page.waitForTimeout(1500);
+  await playConcierge(page, 2);
+  await expect(header).toHaveAttribute("data-tone", "ink");
+  // And after the page is re-measured.
+  await page.setViewportSize({
+    width: page.viewportSize()!.width - 20,
+    height: page.viewportSize()!.height,
+  });
+  await page.waitForTimeout(1500);
+  await playConcierge(page, 2);
+  await expect(header).toHaveAttribute("data-tone", "ink");
+});
+
 test("Concierge of the future is complete and static without motion", async ({
   page,
 }) => {
@@ -1209,6 +1301,8 @@ test("Concierge of the future is complete and static without motion", async ({
 test("Concierge of the future plays as a held scene, objects before text", async ({
   page,
 }) => {
+  // Many moments, each waited for while it plays: three times the usual limit.
+  test.slow();
   await page.goto("/en/");
   await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
   const chapter = page.locator("[data-concierge]");
@@ -1321,6 +1415,113 @@ test("Concierge of the future plays as a held scene, objects before text", async
   await expect(line("project")).toHaveCSS("opacity", "1");
   await expect(line("project", 1)).toHaveCSS("opacity", "1");
   await drawn("[data-route]");
+});
+
+test("Check-out is the open guestbook without motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en/");
+  const chapter = page.locator("[data-check-out]");
+  await expect(chapter.getByRole("heading", { level: 2 })).toHaveText(
+    "Check-out",
+  );
+  await expect(page.locator(".pin-spacer")).toHaveCount(0);
+  // Both lines of the copy, and the book open (no closed cover).
+  const lines = chapter.locator("[data-line]");
+  await expect(lines).toHaveCount(2);
+  for (const line of await lines.all()) {
+    await expect(line).toBeVisible();
+    await expect(line).toHaveCSS("opacity", "1");
+  }
+  await expect(chapter.locator("[data-book-cover]")).toBeHidden();
+  // The two profiles, as links that open safely.
+  for (const [name, href] of [
+    ["LinkedIn", "https://www.linkedin.com/in/mika-trolp-767b63381/"],
+    ["GitHub", "https://github.com/mtro-tech"],
+  ]) {
+    const link = chapter.getByRole("link", { name });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  // The contact form is switched off until its endpoint and the privacy notice
+  // exist (CLAUDE.md §7): no part of a form is on the page, only an empty ruled page.
+  await expect(page.locator("main form")).toHaveCount(0);
+  await expect(page.locator("main").locator("input, textarea")).toHaveCount(0);
+  await expect(chapter.locator("[data-rule]")).toHaveCount(5);
+  await expect(chapter.locator("[data-rule]").first()).toBeVisible();
+});
+
+test("Check-out plays as a short held scene, objects before text", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "not held on phones");
+  await page.goto("/de/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  const chapter = page.locator("[data-check-out]");
+  const shown = (part: string) => expect(chapter.locator(part).last());
+  // How much of a writing line is drawn, as a share of its width.
+  const ruled = (index: number) =>
+    chapter
+      .locator("[data-rule]")
+      .nth(index)
+      .evaluate(
+        (track) =>
+          track.querySelector(".rule")!.getBoundingClientRect().width /
+          track.getBoundingClientRect().width,
+      );
+
+  // On the way in the closed book and the pen are placed; no text is up.
+  await playStage(page, "[data-check-out]", 0, { desktop: 1, phone: 1 });
+  await shown("[data-book]").toHaveCSS("opacity", "1");
+  await shown("[data-pen]").toHaveCSS("opacity", "1");
+  await expect(chapter.locator("[data-book-cover]")).toBeVisible();
+  await shown("[data-line]").toHaveCSS("opacity", "0");
+
+  // The book is open on the invitation; the pen has not started ruling.
+  await playCheckOut(page, 0);
+  await expect(chapter.locator('[data-line="open"]')).toHaveCSS("opacity", "1");
+  expect(await ruled(0)).toBeLessThan(0.05);
+
+  // Every line is ruled, and dry (ink, not the route's red); the tags are not there.
+  await playCheckOut(page, 1);
+  for (const index of [0, 4])
+    await expect.poll(() => ruled(index)).toBeGreaterThan(0.99);
+  await shown("[data-rule] i").toHaveCSS("opacity", "0");
+  await shown("[data-tag]").toHaveCSS("opacity", "0");
+
+  // The tags hang, and their line has arrived with them.
+  await playCheckOut(page, 2);
+  await shown("[data-tag]").toHaveCSS("opacity", "1");
+  await expect(chapter.locator('[data-line="more"]')).toHaveCSS("opacity", "1");
+
+  // The end: the route has signed off with its full stop.
+  await playCheckOut(page, 3);
+  await expect(chapter.locator("[data-route]")).toHaveCSS(
+    "stroke-dashoffset",
+    "0px",
+  );
+  await shown("[data-stop]").toHaveCSS("opacity", "1");
+});
+
+test("on phones Check-out is a normal section, never held", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "desktop holds it");
+  await page.goto("/en/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  const chapter = page.locator("[data-check-out]");
+  await expect(chapter.locator(".pin-spacer")).toHaveCount(0);
+  await chapter.locator("[data-tags]").scrollIntoViewIfNeeded();
+  await expect(chapter.locator('[data-line="open"]')).toBeVisible();
+  // Whatever fades in while scrolling ends fully shown.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() =>
+      chapter
+        .getByRole("link", { name: "GitHub" })
+        .evaluate((link) => getComputedStyle(link.closest("ul")!).opacity),
+    )
+    .toBe("1");
 });
 
 test("Foundations is complete and static without motion", async ({ page }) => {

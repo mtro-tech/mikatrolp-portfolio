@@ -272,7 +272,7 @@ export const bar = {
   glasses: { fromX: 90, duration: 0.5, stagger: 0.3, ease: "back.out(1.6)" },
   bottle: { fromY: -50, duration: 0.4, ease: "power2.out" },
   /** Every stream grows from the lip, and later runs out, over this long. */
-  stream: { duration: 0.3, pause: 0.2 },
+  stream: { duration: 0.3, pause: 0.4 },
   fill: { duration: 0.6, ease: "power1.inOut" },
   /** Red rises to cover the frame, and later drains away at the same pace. */
   flood: { duration: 0.9, ease: "power2.inOut", reachesHeader: 0.9 },
@@ -462,11 +462,11 @@ export const flight = {
   moments: [
     { at: 0.2, to: 0.9 },
     { at: 1.8, to: 14.3, follow: true },
-    { at: 13.4, to: 14.3 },
-    { at: 14.4, to: 15.9 },
-    { at: 16.0, to: 17.5 },
-    { at: 17.6, to: 18.4 },
-    { at: 19.0, to: 19.6 },
+    { at: 13.4, to: 14.9 },
+    { at: 14.4, to: 16.3 },
+    { at: 16.0, to: 17.9 },
+    { at: 17.6, to: 18.8 },
+    { at: 19.0, to: 20.0 },
   ],
   /** Where the scene comes to rest, in quarter screens (never inside the flight). */
   rests: [0.8, 13.9, 15.0, 16.6, 18.2, 19.8],
@@ -474,8 +474,8 @@ export const flight = {
   approach: { map: 0.6, pin: 1.6, plane: 2.3 },
   /**
    * When each thing starts on the timeline, in units of a second (the flight's
-   * stretch follows the scroll instead). "No better place" arrives with the skyline,
-   * and the first learning line with the rooms lighting up.
+   * stretch follows the scroll instead). "No better place" arrives on landing, when
+   * the skyline stands, and the first learning line with the rooms lighting up.
    */
   at: {
     title: 0,
@@ -486,14 +486,14 @@ export const flight = {
     dawn: 10.9,
     harbour: 11.3,
     towers: 11.7,
-    noBetter: 11.7,
     landed: 14.3,
-    pin: 14.7,
-    windows: 16.3,
-    learn1: 16.3,
-    learn2: 17.9,
-    route: 18.4,
-    end: 19.8,
+    noBetter: 14.3,
+    pin: 15.1,
+    windows: 16.7,
+    learn1: 16.7,
+    learn2: 18.3,
+    route: 18.8,
+    end: 20.2,
   },
   map: { fromY: 40, duration: 0.7, ease: "power2.out" },
   /** A pin drops and bounces to rest (the Lucerne one on the way in, then Hong Kong's). */

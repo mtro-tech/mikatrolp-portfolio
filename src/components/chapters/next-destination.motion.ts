@@ -14,6 +14,7 @@
 import type { Scene } from "../../lib/motion";
 import {
   beatMoves,
+  cues,
   holdStage,
   toneHeader,
   undrawnAfter,
@@ -131,6 +132,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
         position,
       );
 
+  let releaseCues: (() => void) | undefined;
   const release = holdStage(
     frame,
     tokens.span / 4,
@@ -208,8 +210,12 @@ export const flightScene: Scene = ({ isDesktop }) => {
         },
         at.takeOff,
       );
-      beatIn(benchmark, at.benchmark);
-      beatOut(benchmark, at.dawn - out);
+      // The night line is inside the stretch that follows the scroll, so it must
+      // not: it starts at its point and plays by itself, never left half shown.
+      const lineCues = cues(timeline);
+      releaseCues = lineCues.release;
+      lineCues.beatIn(benchmark, at.benchmark);
+      lineCues.beatOut(benchmark, at.dawn - out);
 
       // 4. Descent: the sky opens again, the harbour's water slides in, and the
       //    skyline rises tower by tower, like St. Gallen in the hero.
@@ -258,11 +264,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
         { autoAlpha: 1, duration: tokens.towers.duration },
         at.towers + tokens.towers.stagger * (towers.length - 1),
       );
-      beatIn(
-        noBetter,
-        at.noBetter,
-        tokens.towers.duration + tokens.towers.stagger * (towers.length - 1),
-      );
+      beatIn(noBetter, at.noBetter);
       beatOut(noBetter, at.windows - out);
 
       // 5. Landing: the pin drops at the water's edge, the route runs along the quay
@@ -355,6 +357,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
   // the strip to the skyline again and park the plane where it lands.
   return () => {
     release();
+    releaseCues?.();
     world.setAttribute("transform", drawn.world);
     plane.setAttribute("transform", drawn.plane);
     path.style.strokeDashoffset = "";
