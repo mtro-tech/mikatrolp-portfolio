@@ -181,8 +181,18 @@ const playCheckIn = (page: Page, position: number) =>
   playStage(page, "[data-check-in]", position / 16, { desktop: 4, phone: 3.7 });
 const playBar = (page: Page, moment: number) =>
   toMoment(page, "[data-bar]", motion.bar, moment);
-const playFlight = (page: Page, position: number) =>
-  playStage(page, "[data-flight]", position / 28, { desktop: 7, phone: 6.5 });
+const playFlight = (page: Page, moment: number) =>
+  toMoment(page, "[data-flight]", motion.flight, moment);
+// Into the flight itself, which follows the scroll: `share` of the way through it.
+const flyTo = (page: Page, share: number) =>
+  playStage(
+    page,
+    "[data-flight]",
+    (motion.flight.moments[1].at +
+      share * (motion.flight.moments[2].at - motion.flight.moments[1].at)) /
+      motion.flight.span,
+    { desktop: motion.flight.span / 4, phone: motion.flight.span / 4 },
+  );
 const playConcierge = (page: Page, moment: number) =>
   toMoment(page, "[data-concierge]", motion.concierge, moment);
 const playCheckOut = (page: Page, moment: number) =>
@@ -380,7 +390,7 @@ test("the route line keeps one thickness on screen", async ({ page }) => {
   await expect
     .poll(() => thickness("[data-academy] .route-line"))
     .toBeCloseTo(atLoad, 1);
-  await playFlight(page, 1);
+  await flyTo(page, 0.1);
   await expect
     .poll(() => thickness("[data-flight] [data-flight-path]"))
     .toBeCloseTo(atLoad, 1);
@@ -856,7 +866,7 @@ test("the route meets between chapters on a short, wide window", async ({
   await playFlight(page, 0);
   await expect.poll(() => entry("[data-flight]")).toBeCloseTo(width * 0.25, 0);
   // Next destination hands it on in the middle of the page.
-  await playFlight(page, 27.9);
+  await playFlight(page, 6);
   await expect.poll(() => exit("[data-flight]")).toBeCloseTo(width / 2, 0);
   // Concierge of the future takes it there and hands it on there too.
   await playConcierge(page, 7);
@@ -1047,16 +1057,16 @@ test("Next destination plays as a held scene, objects before text", async ({
 
   // Departure: the map, the pin and the plane were there on the way in; the first
   // line rests, the plane has not left and the sky is still paper.
-  await playFlight(page, 1.6);
+  await playFlight(page, 0);
   await expect(line("next")).toHaveCSS("opacity", "1");
   await shown("[data-plane]").toHaveCSS("opacity", "1");
   await expect(night).toHaveCSS("opacity", "0");
   await expect(header).not.toHaveAttribute("data-tone");
   await expect.poll(slid).toBeLessThan(0.02);
 
-  // The first stretch is flown by day: the plane is airborne over the land, the sky
-  // is still paper, and a cloud has drifted into the frame.
-  await playFlight(page, 5.6);
+  // The flight follows the scroll. Its first stretch is flown by day: the plane is
+  // airborne over the land, the sky is still paper, and a cloud has drifted in.
+  await flyTo(page, 0.24);
   await expect.poll(slid).toBeGreaterThan(0.08);
   await expect(night).toHaveCSS("opacity", "0");
   await expect(header).not.toHaveAttribute("data-tone");
@@ -1064,18 +1074,29 @@ test("Next destination plays as a held scene, objects before text", async ({
   await shown("[data-city-lights]").toHaveCSS("opacity", "0");
   const cloud = drawing.locator("[data-cloud]").first();
   const cloudAt = async () => (await cloud.boundingBox())!.x;
+  await page.waitForTimeout(1500);
   const cloudBefore = await cloudAt();
   expect(cloudBefore).toBeLessThan(page.viewportSize()!.width);
-  await playFlight(page, 6.2);
-  await expect.poll(cloudAt).toBeLessThan(cloudBefore);
+  // It stays where the scroll is, and moves on when the scroll does.
+  await page.waitForTimeout(400);
+  expect(await cloudAt()).toBeCloseTo(cloudBefore, 0);
+  await flyTo(page, 0.29);
+  await expect.poll(cloudAt).toBeLessThan(cloudBefore - 5);
 
-  // Just before the second line: the sky is dark, the header has turned with it,
-  // the cities' windows are lit, and the line is not up yet.
-  await playFlight(page, 7.5);
+  // Night: the sky is dark, the header has turned with it, the cities' windows are
+  // lit, and the night line is up, paper-coloured on ink and readable.
+  await flyTo(page, 0.5);
   await expect(night).toHaveCSS("opacity", "1");
   await expect(header).toHaveAttribute("data-tone", "ink");
   await shown("[data-city-lights]").toHaveCSS("opacity", "1");
-  await expect(line("night")).toHaveCSS("opacity", "0");
+  await expect(line("night")).toHaveCSS("opacity", "1");
+  await expect(header).toHaveCSS("background-color", "rgb(30, 43, 38)");
+  const dark = await new AxeBuilder({ page })
+    .include("[data-flight]")
+    .include(".site-header")
+    .withRules(["color-contrast"])
+    .analyze();
+  expect(dark.violations).toEqual([]);
   // Layering: the lit windows are a layer above the land, so no tree may stand in
   // front of a block (it would be behind a window it should hide), and every window
   // lies on its block above the meadow.
@@ -1106,24 +1127,13 @@ test("Next destination plays as a held scene, objects before text", async ({
     ).length;
   });
   expect(misplaced).toBe(0);
-
-  // The night line rests, paper-coloured on ink and readable, while the map drifts on.
-  await playFlight(page, 8.6);
-  await expect(line("night")).toHaveCSS("opacity", "1");
-  await expect(header).toHaveCSS("background-color", "rgb(30, 43, 38)");
-  const dark = await new AxeBuilder({ page })
-    .include("[data-flight]")
-    .include(".site-header")
-    .withRules(["color-contrast"])
-    .analyze();
-  expect(dark.violations).toEqual([]);
   const before = await slid();
-  await playFlight(page, 9.4);
+  await flyTo(page, 0.56);
   await expect.poll(slid).toBeGreaterThan(before);
 
-  // Just before the third line: the sky is paper again, the plane has landed, the
-  // whole skyline stands, and the line is not up yet.
-  await playFlight(page, 15.9);
+  // Landed: the sky is paper again, the whole skyline stands with the hotel's name,
+  // and "no better place" has arrived with it. The pin has not dropped yet.
+  await playFlight(page, 2);
   await expect(night).toHaveCSS("opacity", "0");
   await expect(header).not.toHaveAttribute("data-tone");
   await expect.poll(slid).toBeCloseTo(1, 2);
@@ -1131,11 +1141,11 @@ test("Next destination plays as a held scene, objects before text", async ({
   await shown("[data-rosewood]").toHaveCSS("opacity", "1");
   await shown("[data-rosewood-label]").toHaveCSS("opacity", "1");
   await shown("[data-land]").toHaveCSS("opacity", "1");
-  await expect(line("place")).toHaveCSS("opacity", "0");
+  await expect(line("place")).toHaveCSS("opacity", "1");
   await shown("[data-place-pin]").toHaveCSS("opacity", "0");
 
-  // The pin has landed with its name before the windows light up.
-  await playFlight(page, 19.6);
+  // The pin lands with its name; the windows are not lit yet.
+  await playFlight(page, 3);
   await shown("[data-place-pin]").toHaveCSS("opacity", "1");
   await shown("[data-place-labels]").toHaveCSS("opacity", "1");
   await expect(drawing.locator("[data-place-labels]")).toContainText(
@@ -1143,13 +1153,13 @@ test("Next destination plays as a held scene, objects before text", async ({
   );
   await shown("[data-window]").toHaveCSS("opacity", "0");
 
-  // Just before the fourth line: every window is lit.
-  await playFlight(page, 21.1);
+  // Every window is lit, and the first learning line has arrived with them.
+  await playFlight(page, 4);
   await shown("[data-window]").toHaveCSS("opacity", "1");
-  await expect(line("learn")).toHaveCSS("opacity", "0");
+  await expect(line("learn")).toHaveCSS("opacity", "1");
 
   // The end: the last line is up, the one before it gone, the route has run on.
-  await playFlight(page, 27.9);
+  await playFlight(page, 6);
   await expect(line("learn", 1)).toHaveCSS("opacity", "1");
   await expect(line("learn")).toHaveCSS("opacity", "0");
   await expect(drawing.locator("[data-route]")).toHaveCSS(

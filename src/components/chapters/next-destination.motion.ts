@@ -133,7 +133,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
 
   const release = holdStage(
     frame,
-    isDesktop ? tokens.screens.desktop : tokens.screens.phone,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
       const arrive = arriveOn(timeline);
@@ -258,7 +258,11 @@ export const flightScene: Scene = ({ isDesktop }) => {
         { autoAlpha: 1, duration: tokens.towers.duration },
         at.towers + tokens.towers.stagger * (towers.length - 1),
       );
-      beatIn(noBetter, at.noBetter);
+      beatIn(
+        noBetter,
+        at.noBetter,
+        tokens.towers.duration + tokens.towers.stagger * (towers.length - 1),
+      );
       beatOut(noBetter, at.windows - out);
 
       // 5. Landing: the pin drops at the water's edge, the route runs along the quay
@@ -297,7 +301,12 @@ export const flightScene: Scene = ({ isDesktop }) => {
         },
         at.windows,
       );
-      beatIn(learn1, at.learn1);
+      beatIn(
+        learn1,
+        at.learn1,
+        tokens.windows.duration +
+          tokens.windows.stagger * (all("[data-window]").length - 1),
+      );
       beatOut(learn1, at.learn2 - out);
       beatIn(learn2, at.learn2);
 
@@ -336,6 +345,7 @@ export const flightScene: Scene = ({ isDesktop }) => {
         approach.plane,
       );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
   // Before either timeline is built the strip must already be at its start: the
   // finished drawing (slid to the skyline) is only for the motion-off version.
