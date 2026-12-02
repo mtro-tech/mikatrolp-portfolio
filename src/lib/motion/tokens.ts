@@ -25,7 +25,7 @@ export const stage = {
   play: {
     rate: 1,
     back: 0.35,
-    longest: 3.4,
+    longest: 4,
     skip: 0.7,
     follow: 1,
     followEase: "power2.out",
@@ -346,34 +346,56 @@ export const checkOut = {
  * quarter of a screen of scrolling.
  */
 export const concierge = {
-  /** Screens of scrolling the scene is held for. */
-  screens: { desktop: 8, phone: 7.5 },
+  /** The scene's length, in quarter screens of scrolling. */
+  span: 15.6,
+  /**
+   * The moments (stage.ts: Moment): the question; looking inside (the dark, the
+   * circuit); the key and the traces around it; behind the desk; margins; the first
+   * project; more will follow; the route runs on.
+   */
+  moments: [
+    { at: 0.2, to: 1.1 },
+    { at: 1.8, to: 5.4 },
+    { at: 4.2, to: 8.1 },
+    { at: 6.6, to: 11.4 },
+    { at: 9.0, to: 12.3 },
+    { at: 10.6, to: 13.3 },
+    { at: 12.2, to: 14.2 },
+    { at: 13.8, to: 15.4 },
+  ],
+  /** Where the scene comes to rest, in quarter screens. */
+  rests: [0.8, 3.0, 5.4, 7.8, 9.8, 11.4, 13.0, 14.8],
   /** On the way in (of stage.approach units): the desk, then the bell on it. */
   approach: { desk: 0.6, bell: 1.8 },
-  /** When each thing starts, in units on the held scene's timeline. */
+  /**
+   * When each thing starts on the timeline, in units of a second. Lines that belong
+   * to an animation start with it: "how it really works" with the circuit, the
+   * people line with the traces going around the key, the background line with the
+   * desk's wiring, "More will follow" with the empty frames.
+   */
   at: {
     ring: 0,
-    title: 0.6,
-    ask: 0.9,
-    lift: 3.4,
-    door: 3.7,
-    trunk: 4.4,
-    circuit: 5.2,
-    how: 8.8,
-    key: 11.0,
-    around: 11.8,
-    people: 14.0,
-    close: 16.6,
-    office: 18.0,
-    wiring: 18.6,
-    behind1: 20.4,
-    behind2: 22.6,
-    project: 24.8,
-    first: 25.6,
-    frames: 26.6,
-    more: 27.8,
-    route: 29.4,
-    end: 32,
+    title: 0.3,
+    ask: 0.5,
+    lift: 1.5,
+    door: 1.7,
+    trunk: 2.3,
+    circuit: 2.8,
+    how: 2.8,
+    key: 5.8,
+    around: 6.3,
+    people: 6.3,
+    close: 8.5,
+    office: 9.5,
+    wiring: 9.9,
+    behind1: 9.9,
+    behind2: 11.8,
+    project: 12.7,
+    first: 12.7,
+    frames: 13.3,
+    more: 13.3,
+    route: 14.2,
+    end: 15.6,
   },
   desk: { fromY: 50, duration: 0.8, ease: "power2.out" },
   /** The bell lands on the desk and bounces to rest. */
@@ -386,7 +408,7 @@ export const concierge = {
   door: { duration: 0.9, ease: "power2.inOut", reachesHeader: 0.85 },
   trunk: { duration: 0.8 },
   /** One trace of the circuit, the pause before the next, and its node lighting up. */
-  trace: { duration: 0.8, stagger: 0.55, node: 0.2 },
+  trace: { duration: 0.7, stagger: 0.4, node: 0.2 },
   key: { fromY: -40, duration: 0.6, ease: "power2.out" },
   /** The things behind the desk appear one after another. */
   /** Then the traces reach them, quicker than in the dark: three short runs. */

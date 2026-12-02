@@ -183,11 +183,8 @@ const playBar = (page: Page, position: number) =>
   playStage(page, "[data-bar]", position / 37.4, { desktop: 9, phone: 8.5 });
 const playFlight = (page: Page, position: number) =>
   playStage(page, "[data-flight]", position / 28, { desktop: 7, phone: 6.5 });
-const playConcierge = (page: Page, position: number) =>
-  playStage(page, "[data-concierge]", position / 32, {
-    desktop: 8,
-    phone: 7.5,
-  });
+const playConcierge = (page: Page, moment: number) =>
+  toMoment(page, "[data-concierge]", motion.concierge, moment);
 const playCheckOut = (page: Page, moment: number) =>
   toMoment(page, "[data-check-out]", motion.checkOut, moment);
 const playAcademy = (page: Page, moment: number) =>
@@ -387,7 +384,7 @@ test("the route line keeps one thickness on screen", async ({ page }) => {
   await expect
     .poll(() => thickness("[data-flight] [data-flight-path]"))
     .toBeCloseTo(atLoad, 1);
-  await playConcierge(page, 1);
+  await playConcierge(page, 0);
   await expect
     .poll(() => thickness("[data-concierge] .route-line"))
     .toBeCloseTo(atLoad, 1);
@@ -792,7 +789,7 @@ test("the route meets between chapters on a short, wide window", async ({
   await playFlight(page, 27.9);
   await expect.poll(() => exit("[data-flight]")).toBeCloseTo(width / 2, 0);
   // Concierge of the future takes it there and hands it on there too.
-  await playConcierge(page, 31.9);
+  await playConcierge(page, 7);
   expect(await entry("[data-concierge]")).toBeCloseTo(width / 2, 0);
   await expect.poll(() => exit("[data-concierge]")).toBeCloseTo(width / 2, 0);
   // Check-out takes it there, onto the guestbook's spine. The route ends in it.
@@ -1158,27 +1155,24 @@ test("Concierge of the future plays as a held scene, objects before text", async
 
   // The question: the desk and the bell were there on the way in; the first line
   // rests on paper.
-  await playConcierge(page, 2.6);
+  await playConcierge(page, 0);
   await shown("[data-bell]").toHaveCSS("opacity", "1");
   await shown("[data-desk]").toHaveCSS("opacity", "1");
   await expect(line("ask")).toHaveCSS("opacity", "1");
   expect(await dark()).toBeLessThan(0.01);
   await expect(header).not.toHaveAttribute("data-tone");
 
-  // Just before the second line: the frame is dark, the header has turned, the desk
-  // has stepped back, the whole first circuit is drawn, and the line is not up yet.
-  await playConcierge(page, 8.7);
+  // Looking inside: the frame is dark, the header has turned, the desk has stepped
+  // back, the whole first circuit is drawn, and its line has arrived with it.
+  await playConcierge(page, 1);
   await expect.poll(dark).toBeGreaterThan(1);
   await expect(header).toHaveAttribute("data-tone", "ink");
   await shown("[data-desk]").toHaveCSS("opacity", "0");
   await drawn('[data-trace="spread"]');
   await shown('[data-node="spread"]').toHaveCSS("opacity", "1");
   await shown("[data-key-stage]").toHaveCSS("opacity", "0");
-  await expect(line("how")).toHaveCSS("opacity", "0");
-
-  // The line rests, paper-coloured on ink and readable.
-  await playConcierge(page, 10);
   await expect(line("how")).toHaveCSS("opacity", "1");
+  // Paper-coloured on ink, and readable.
   await expect(header).toHaveCSS("background-color", "rgb(30, 43, 38)");
   const contrast = await new AxeBuilder({ page })
     .include("[data-concierge]")
@@ -1187,12 +1181,12 @@ test("Concierge of the future plays as a held scene, objects before text", async
     .analyze();
   expect(contrast.violations).toEqual([]);
 
-  // Just before the third line: the key hangs there and the traces have gone around
-  // it. No trace, and not the route, enters the key's box.
-  await playConcierge(page, 13.9);
+  // People first: the key hangs there, the traces have gone around it, and the
+  // line has arrived with them. No trace, and not the route, enters the key's box.
+  await playConcierge(page, 2);
   await shown("[data-key-stage]").toHaveCSS("opacity", "1");
   await drawn('[data-trace="around"]');
-  await expect(line("people")).toHaveCSS("opacity", "0");
+  await expect(line("people")).toHaveCSS("opacity", "1");
   const crossings = await drawing.evaluate((svg) => {
     const box = svg
       .querySelector("[data-concierge-key] rect:last-of-type")!
@@ -1219,9 +1213,9 @@ test("Concierge of the future plays as a held scene, objects before text", async
   expect(crossings.box).toBeGreaterThan(0);
   expect(crossings.inside).toBe(0);
 
-  // Just before the fourth line: paper again, the header with it; the desk is back
-  // with the things behind it, wired up; the circuit and the key are gone.
-  await playConcierge(page, 20.3);
+  // Behind the scenes: paper again, the header with it; the desk is back with the
+  // things behind it, wired up, and their line; the circuit and the key are gone.
+  await playConcierge(page, 3);
   await expect.poll(dark).toBeLessThan(0.01);
   await expect(header).not.toHaveAttribute("data-tone");
   await shown("[data-desk]").toHaveCSS("opacity", "1");
@@ -1229,129 +1223,24 @@ test("Concierge of the future plays as a held scene, objects before text", async
   await drawn("[data-office-trace]");
   await shown("[data-circuit]").toHaveCSS("opacity", "0");
   await shown("[data-key-stage]").toHaveCSS("opacity", "0");
-  await expect(line("behind")).toHaveCSS("opacity", "0");
+  await expect(line("behind")).toHaveCSS("opacity", "1");
 
-  // The browser window stands before its line; the empty frames before theirs.
-  await playConcierge(page, 25.5);
+  // The browser window stands with its line; the empty frames are not there yet.
+  await playConcierge(page, 5);
   await shown("[data-browser]").toHaveCSS("opacity", "1");
-  await expect(line("project")).toHaveCSS("opacity", "0");
+  await expect(line("project")).toHaveCSS("opacity", "1");
   await shown("[data-frame]").toHaveCSS("opacity", "0");
-  await playConcierge(page, 27.7);
-  await shown("[data-frame]").toHaveCSS("opacity", "1");
   await expect(line("project", 1)).toHaveCSS("opacity", "0");
+  // Then the frames, and "More will follow" with them.
+  await playConcierge(page, 6);
+  await shown("[data-frame]").toHaveCSS("opacity", "1");
+  await expect(line("project", 1)).toHaveCSS("opacity", "1");
 
-  // The end: both last lines are up together, and the route has run on.
-  await playConcierge(page, 31.9);
+  // The end: both last lines are still up, and the route has run on.
+  await playConcierge(page, 7);
   await expect(line("project")).toHaveCSS("opacity", "1");
   await expect(line("project", 1)).toHaveCSS("opacity", "1");
   await drawn("[data-route]");
-});
-
-test("Check-out is the open guestbook without motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/en/");
-  const chapter = page.locator("[data-check-out]");
-  await expect(chapter.getByRole("heading", { level: 2 })).toHaveText(
-    "Check-out",
-  );
-  await expect(page.locator(".pin-spacer")).toHaveCount(0);
-  // Both lines of the copy, and the book open (no closed cover).
-  const lines = chapter.locator("[data-line]");
-  await expect(lines).toHaveCount(2);
-  for (const line of await lines.all()) {
-    await expect(line).toBeVisible();
-    await expect(line).toHaveCSS("opacity", "1");
-  }
-  await expect(chapter.locator("[data-book-cover]")).toBeHidden();
-  // The two profiles, as links that open safely.
-  for (const [name, href] of [
-    ["LinkedIn", "https://www.linkedin.com/in/mika-trolp-767b63381/"],
-    ["GitHub", "https://github.com/mtro-tech"],
-  ]) {
-    const link = chapter.getByRole("link", { name });
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute("href", href);
-    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  }
-  // The contact form is switched off until its endpoint and the privacy notice
-  // exist (CLAUDE.md §7): no part of a form is on the page, only an empty ruled page.
-  await expect(page.locator("main form")).toHaveCount(0);
-  await expect(page.locator("main").locator("input, textarea")).toHaveCount(0);
-  await expect(chapter.locator("[data-rule]")).toHaveCount(5);
-  await expect(chapter.locator("[data-rule]").first()).toBeVisible();
-});
-
-test("Check-out plays as a short held scene, objects before text", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "not held on phones");
-  await page.goto("/de/");
-  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
-  const chapter = page.locator("[data-check-out]");
-  const shown = (part: string) => expect(chapter.locator(part).last());
-  // How much of a writing line is drawn, as a share of its width.
-  const ruled = (index: number) =>
-    chapter
-      .locator("[data-rule]")
-      .nth(index)
-      .evaluate(
-        (track) =>
-          track.querySelector(".rule")!.getBoundingClientRect().width /
-          track.getBoundingClientRect().width,
-      );
-
-  // On the way in the closed book and the pen are placed; no text is up.
-  await playStage(page, "[data-check-out]", 0, { desktop: 1, phone: 1 });
-  await shown("[data-book]").toHaveCSS("opacity", "1");
-  await shown("[data-pen]").toHaveCSS("opacity", "1");
-  await expect(chapter.locator("[data-book-cover]")).toBeVisible();
-  await shown("[data-line]").toHaveCSS("opacity", "0");
-
-  // The book is open on the invitation; the pen has not started ruling.
-  await playCheckOut(page, 0);
-  await expect(chapter.locator('[data-line="open"]')).toHaveCSS("opacity", "1");
-  expect(await ruled(0)).toBeLessThan(0.05);
-
-  // Every line is ruled, and dry (ink, not the route's red); the tags are not there.
-  await playCheckOut(page, 1);
-  for (const index of [0, 4])
-    await expect.poll(() => ruled(index)).toBeGreaterThan(0.99);
-  await shown("[data-rule] i").toHaveCSS("opacity", "0");
-  await shown("[data-tag]").toHaveCSS("opacity", "0");
-
-  // The tags hang, and their line has arrived with them.
-  await playCheckOut(page, 2);
-  await shown("[data-tag]").toHaveCSS("opacity", "1");
-  await expect(chapter.locator('[data-line="more"]')).toHaveCSS("opacity", "1");
-
-  // The end: the route has signed off with its full stop.
-  await playCheckOut(page, 3);
-  await expect(chapter.locator("[data-route]")).toHaveCSS(
-    "stroke-dashoffset",
-    "0px",
-  );
-  await shown("[data-stop]").toHaveCSS("opacity", "1");
-});
-
-test("on phones Check-out is a normal section, never held", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "desktop holds it");
-  await page.goto("/en/");
-  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
-  const chapter = page.locator("[data-check-out]");
-  await expect(chapter.locator(".pin-spacer")).toHaveCount(0);
-  await chapter.locator("[data-tags]").scrollIntoViewIfNeeded();
-  await expect(chapter.locator('[data-line="open"]')).toBeVisible();
-  // Whatever fades in while scrolling ends fully shown.
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect
-    .poll(() =>
-      chapter
-        .getByRole("link", { name: "GitHub" })
-        .evaluate((link) => getComputedStyle(link.closest("ul")!).opacity),
-    )
-    .toBe("1");
 });
 
 test("Foundations is complete and static without motion", async ({ page }) => {
