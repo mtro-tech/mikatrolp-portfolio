@@ -222,6 +222,7 @@ type Move = { duration: number; ease: string; stagger?: number };
  * in real time, instead of moving exactly as far as the reader scrolls. Scrolling back
  * past the point plays the beat backwards.
  *
+ * A target belongs to one set of cues only (one element, or one list of elements).
  * Each target has a state before its first cue and one after each cue. Whenever the
  * timeline's time crosses a cue, the target is tweened to the state that belongs to
  * the current time. Because it follows the state and not the crossing, jumping straight
@@ -270,7 +271,7 @@ export function cues(timeline: gsap.core.Timeline) {
         duration: tokens.beatOut.seconds,
         ease: tokens.beatOut.ease,
         ...(index < 0 ? track.before : track.steps[index].vars),
-        overwrite: "auto",
+        overwrite: true,
       });
     }
   });
@@ -291,7 +292,13 @@ export function cues(timeline: gsap.core.Timeline) {
 
   // Text: opacity only, never visibility, so every line stays available to screen
   // readers whatever is on stage.
-  const beatIn = (target: gsap.TweenTarget, at: number) =>
+  // `sync` ties a line to the animation it belongs to: give it that animation's
+  // duration (and ease or delay), and both are done at the same moment.
+  const beatIn = (
+    target: gsap.TweenTarget,
+    at: number,
+    sync: { duration?: number; ease?: string; delay?: number } = {},
+  ) =>
     show(
       target,
       at,
@@ -301,6 +308,7 @@ export function cues(timeline: gsap.core.Timeline) {
         y: 0,
         duration: tokens.beatIn.seconds,
         ease: tokens.beatIn.ease,
+        ...sync,
       },
     );
   const beatOut = (target: gsap.TweenTarget, at: number) =>

@@ -386,41 +386,38 @@ export const flight = {
 export const checkIn = {
   /** Screens of scrolling the scene is held for. */
   screens: { desktop: 4, phone: 3.7 },
-  /** What still follows the scroll (the plane, the route) trails it by this long. */
-  scrub: 1,
+  /** How promptly a moment starts once the reader has scrolled to it. */
+  scrub: 0.3,
   /**
-   * Where each beat starts. Beats play on their own from there (stage.ts: cues); only
-   * the plane and the route follow the scroll, over the stretch given below.
+   * Where each moment starts, in units of a quarter screen. Nothing follows the
+   * scroll: a moment's animation and text start here and play on their own
+   * (stage.ts: cues).
    */
   at: {
     title: 0,
     began1: 0.2,
-    plane: 1.6,
-    began2: 2.9,
-    turn: 4.0,
-    door: 4.2,
-    meaning: 4.8,
-    meaningStep: 0.5,
-    promise: 7.8,
-    close: 9.1,
-    map: 9.6,
-    route: 10.0,
-    leg1: 11.8,
-    leg2: 13.0,
-    tags: 14.0,
+    plane: 2.2,
+    door: 4.4,
+    promise: 6.8,
+    close: 8.6,
+    route: 9.8,
+    leg2: 11.6,
+    tags: 13.4,
     end: 16,
   },
   /** The moments the scene comes to rest on. */
-  rests: [0.8, 3.4, 7.2, 8.4, 12.3, 13.5, 15.0],
+  rests: [1.0, 3.2, 5.6, 7.6, 10.6, 12.4, 14.6],
   /** The key turns a quarter, like a key in a lock, with a little overshoot. */
   turn: { rotation: 90, duration: 0.7, ease: "back.out(1.6)" },
   /** The dark scene opens from the keyhole and closes back into it (seconds). */
   door: { duration: 0.9, ease: "power2.inOut", reachesHeader: 0.6 },
-  /** The plane crosses over this stretch of scrolling (timeline units). */
-  plane: { duration: 1.2, ease: "power1.inOut" },
+  /** The hospitality lines: the first starts this long after the door, then one per step. */
+  lines: { first: 0.3, step: 0.32 },
+  /** The plane's crossing, and with it the line about Toronto (seconds). */
+  plane: { seconds: 1.5, ease: "power1.inOut" },
   map: { duration: 0.9, ease: "power2.out", fromRotation: -8, fromScale: 0.86 },
-  /** The route is drawn over this stretch of scrolling (timeline units). */
-  route: { duration: 1.6, ease: "power1.inOut" },
+  /** The route crossing the map, and with it "St. Gallen is home" (seconds). */
+  route: { seconds: 1.8, ease: "power1.inOut" },
   marker: { duration: 0.35, ease: "back.out(3)" },
   /** The pin drops onto Lucerne and bounces to rest. */
   pin: { fromY: -90, duration: 0.6, ease: "bounce.out" },
