@@ -188,8 +188,8 @@ const playConcierge = (page: Page, position: number) =>
     desktop: 8,
     phone: 7.5,
   });
-const playCheckOut = (page: Page, position: number) =>
-  playStage(page, "[data-check-out]", position / 12, { desktop: 3, phone: 3 });
+const playCheckOut = (page: Page, moment: number) =>
+  toMoment(page, "[data-check-out]", motion.checkOut, moment);
 const playAcademy = (page: Page, moment: number) =>
   toMoment(page, "[data-academy]", motion.academy, moment);
 
@@ -1301,32 +1301,31 @@ test("Check-out plays as a short held scene, objects before text", async ({
       );
 
   // On the way in the closed book and the pen are placed; no text is up.
-  await playCheckOut(page, 0);
+  await playStage(page, "[data-check-out]", 0, { desktop: 1, phone: 1 });
   await shown("[data-book]").toHaveCSS("opacity", "1");
   await shown("[data-pen]").toHaveCSS("opacity", "1");
   await expect(chapter.locator("[data-book-cover]")).toBeVisible();
   await shown("[data-line]").toHaveCSS("opacity", "0");
 
-  // The book is open and the invitation rests before the pen starts ruling.
-  await playCheckOut(page, 2.1);
+  // The book is open on the invitation; the pen has not started ruling.
+  await playCheckOut(page, 0);
   await expect(chapter.locator('[data-line="open"]')).toHaveCSS("opacity", "1");
-  await expect.poll(() => ruled(0)).toBeLessThan(0.05);
+  expect(await ruled(0)).toBeLessThan(0.05);
 
-  // Every line is ruled, and dry (ink, not the route's red), before the tags drop.
-  await playCheckOut(page, 5.3);
+  // Every line is ruled, and dry (ink, not the route's red); the tags are not there.
+  await playCheckOut(page, 1);
   for (const index of [0, 4])
     await expect.poll(() => ruled(index)).toBeGreaterThan(0.99);
   await shown("[data-rule] i").toHaveCSS("opacity", "0");
   await shown("[data-tag]").toHaveCSS("opacity", "0");
 
-  // The tags hang before their line arrives.
-  await playCheckOut(page, 6.3);
+  // The tags hang, and their line has arrived with them.
+  await playCheckOut(page, 2);
   await shown("[data-tag]").toHaveCSS("opacity", "1");
-  await expect(chapter.locator('[data-line="more"]')).toHaveCSS("opacity", "0");
-
-  // The end: the second line is up, the route has signed off with its full stop.
-  await playCheckOut(page, 11.9);
   await expect(chapter.locator('[data-line="more"]')).toHaveCSS("opacity", "1");
+
+  // The end: the route has signed off with its full stop.
+  await playCheckOut(page, 3);
   await expect(chapter.locator("[data-route]")).toHaveCSS(
     "stroke-dashoffset",
     "0px",

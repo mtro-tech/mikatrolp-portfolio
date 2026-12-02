@@ -7,7 +7,8 @@
 // is the usable page.
 // The closed book and the pen are ready when the chapter scrolls into view, so the
 // route never arrives at an empty page.
-// Pace (CLAUDE.md §4): objects first, then the line, then a rest.
+// Nothing follows the wheel: scrolling reaches moments, and each plays in its own
+// time (tokens: moments). A line that belongs to an animation arrives with it.
 // Phones are not held (CheckOut.astro): this scene does nothing there.
 import type { Scene } from "../../lib/motion";
 import { beatMoves, holdStage } from "../../lib/motion/stage";
@@ -58,7 +59,7 @@ export const checkOutScene: Scene = ({ isDesktop }) => {
 
   return holdStage(
     frame,
-    tokens.screens,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn } = beatMoves(timeline);
 
@@ -175,7 +176,11 @@ export const checkOutScene: Scene = ({ isDesktop }) => {
         },
         at.tags + 0.1,
       );
-      beatIn(all('[data-line="more"]'), at.more);
+      beatIn(
+        all('[data-line="more"]'),
+        at.more,
+        tokens.tags.duration + tokens.tags.stagger + 0.1,
+      );
 
       // 4. Sign and send: the seal drops below the lines (when the form is on), and
       //    the route leaves the book as a flourish that ends in a full stop.
@@ -238,5 +243,6 @@ export const checkOutScene: Scene = ({ isDesktop }) => {
           approach.pen,
         );
     },
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
 };

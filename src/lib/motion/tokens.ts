@@ -289,29 +289,44 @@ export const bar = {
  * quarter of a screen of scrolling.
  */
 export const checkOut = {
-  /** Screens of scrolling the scene is held for. */
-  screens: 3,
+  /** The scene's length, in quarter screens of scrolling. */
+  span: 7.2,
+  /**
+   * The moments (stage.ts: Moment): the book opens on the invitation; the pen rules
+   * the page; the links hang; the route signs off.
+   */
+  moments: [
+    { at: 0.2, to: 1.2 },
+    { at: 1.6, to: 4.2 },
+    { at: 3.6, to: 5.3 },
+    { at: 5.2, to: 7.2 },
+  ],
+  /** Where the scene comes to rest, in quarter screens. */
+  rests: [0.8, 2.4, 4.2, 6.2],
   /** On the way in (of stage.approach units): the closed book, then the pen beside it. */
   approach: { book: 0.8, pen: 2.0 },
-  /** When each thing starts, in units on the held scene's timeline. */
+  /**
+   * When each thing starts on the timeline, in units of a second. The invitation
+   * arrives as the left page unfolds, and the links' line with the tags.
+   */
   at: {
     open: 0.2,
-    title: 1.0,
-    line: 1.3,
-    rules: 2.4,
-    tags: 5.4,
-    more: 6.4,
-    seal: 7.4,
-    flourish: 8.2,
-    stop: 9.6,
-    end: 12,
+    title: 0.55,
+    line: 0.6,
+    rules: 1.5,
+    tags: 4.4,
+    more: 4.4,
+    seal: 5.3,
+    flourish: 5.5,
+    stop: 6.9,
+    end: 7.4,
   },
   /** The closed book is dropped onto the page: one page wide, lying in the middle. */
   book: { fromY: -90, duration: 0.5, ease: "bounce.out", closedShift: -25 },
   pen: { fromY: 30, duration: 0.5, ease: "power2.out", move: 0.25 },
   open: { duration: 0.7 },
   /** One writing line, and the pause before the next. */
-  rule: { duration: 0.42, stagger: 0.52, settle: 0.2 },
+  rule: { duration: 0.34, stagger: 0.4, settle: 0.2 },
   /** The link tags drop onto their rail and swing to rest, like the language tags. */
   tags: {
     fromY: -30,
