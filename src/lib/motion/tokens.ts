@@ -9,8 +9,27 @@ export const stage = {
   scrub: 0.6,
   /** A scene's timeline is built once its frame is within this many screen heights. */
   buildAhead: 1,
-  /** Units on a scene's way-in timeline: the screen of scrolling before it is held. */
+  /** Units on a scene's way-in timeline. */
   approach: 4,
+  /**
+   * The way in plays on its own once the chapter's frame is `at` of the way up the
+   * screen; one of its units takes `rate` seconds.
+   */
+  arrive: { at: 0.45, rate: 0.5 },
+  /**
+   * Playing a scene from moment to moment (stage.ts: Moment). One timeline unit takes
+   * `rate` seconds forwards (never more than `longest` for one moment) and `back`
+   * seconds backwards; skipping several moments at once takes `skip` seconds. A
+   * stretch that follows the scroll trails it by `follow` seconds.
+   */
+  play: {
+    rate: 1,
+    back: 0.35,
+    longest: 3.4,
+    skip: 0.7,
+    follow: 1,
+    followEase: "power2.out",
+  },
   /** How a text beat arrives and leaves: it rises into place, then lifts away. */
   /** `duration` is in timeline units (scrubbed scenes); `seconds` is for cues. */
   beatIn: { duration: 0.5, seconds: 0.7, ease: "power2.out", y: 28 },
@@ -48,25 +67,45 @@ export const arrival = {
  * line, then a rest (CLAUDE.md §4).
  */
 export const foundations = {
-  /** Screens of scrolling the scene is held for, on every screen size. */
-  screens: 4,
-  /** When each thing starts, in units on the scene's timeline. */
+  /** The scene's length, in quarter screens of scrolling. */
+  span: 11.2,
+  /**
+   * The moments (stage.ts: Moment): where the reader reaches each one, and how far
+   * it plays the timeline. The ruler; the count; the leader steps out; the others
+   * follow; the arcs; back onto the route; the ride down it.
+   */
+  moments: [
+    { at: 0.2, to: 0.9 },
+    { at: 1.8, to: 2.3 },
+    { at: 3.4, to: 3.4 },
+    { at: 5.0, to: 5.1 },
+    { at: 6.6, to: 6.5 },
+    { at: 8.2, to: 7.5 },
+    { at: 9.6, to: 8.9 },
+  ],
+  /** Where the scene comes to rest, in quarter screens. */
+  rests: [0.8, 2.4, 4.0, 5.6, 7.2, 8.8, 10.2],
+  /**
+   * When each thing starts on the timeline, in units of a second. A line that belongs
+   * to an animation starts with it (rank2 with the count, lesson2 with the others
+   * following, lesson3 with the arcs, carry2 with the ride).
+   */
   at: {
     title: 0,
-    rank1: 0.9,
-    count: 2.6,
-    rank2: 4.2,
-    lesson: 5.9,
-    lesson1: 6.6,
-    follow: 8.1,
-    lesson2: 9.9,
-    arcs: 11.4,
-    lesson3: 12.8,
-    exit: 14.5,
-    carry1: 15.1,
-    ride: 16.7,
-    carry2: 18.1,
-    end: 20,
+    rank1: 0.3,
+    count: 1.0,
+    rank2: 1.0,
+    lesson: 2.7,
+    lesson1: 2.7,
+    follow: 3.4,
+    lesson2: 3.4,
+    arcs: 5.1,
+    lesson3: 5.1,
+    exit: 6.9,
+    carry1: 6.9,
+    ride: 7.5,
+    carry2: 7.5,
+    end: 9,
   },
   /** On the way in (of stage.approach units): the ruler slides in beside the route. */
   approach: { ruler: 1.8 },

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import * as motion from "../src/lib/motion/tokens";
 
 for (const [locale, other] of [
   ["en", "de"],
@@ -160,14 +161,24 @@ async function playStage(
   );
 }
 
-// Positions are units on each scene's timeline (checkIn.at, foundations.at, bar.at).
+// A scene that is played from moment to moment (src/lib/motion/stage.ts): scroll to
+// just past where its moment `index` starts. The moment then plays by itself.
+const toMoment = (
+  page: Page,
+  chapter: string,
+  scene: { span: number; moments: readonly { at: number }[] },
+  index: number,
+) =>
+  playStage(page, chapter, (scene.moments[index].at + 0.05) / scene.span, {
+    desktop: scene.span / 4,
+    phone: scene.span / 4,
+  });
+const playFoundations = (page: Page, moment: number) =>
+  toMoment(page, "[data-foundations]", motion.foundations, moment);
+
+// Positions are units on each scene's timeline (checkIn.at, bar.at, …).
 const playCheckIn = (page: Page, position: number) =>
   playStage(page, "[data-check-in]", position / 16, { desktop: 4, phone: 3.7 });
-const playFoundations = (page: Page, position: number) =>
-  playStage(page, "[data-foundations]", position / 20, {
-    desktop: 4,
-    phone: 4,
-  });
 const playBar = (page: Page, position: number) =>
   playStage(page, "[data-bar]", position / 37.4, { desktop: 9, phone: 8.5 });
 const playFlight = (page: Page, position: number) =>
@@ -363,7 +374,7 @@ test("the route line keeps one thickness on screen", async ({ page }) => {
   await expect
     .poll(() => thickness("[data-check-in] .route-line"))
     .toBeCloseTo(atLoad, 1);
-  await playFoundations(page, 1);
+  await playFoundations(page, 0);
   await expect
     .poll(() => thickness("[data-foundations] .route-line"))
     .toBeCloseTo(atLoad, 1);
@@ -1398,19 +1409,14 @@ test("Foundations plays as a held scene, one moment at a time", async ({
   }
   await expect(drawing.locator("[data-pegs]")).toHaveCSS("opacity", "0");
 
-  // Objects before text: all 60 are counted before the line that names them arrives.
-  await playFoundations(page, 4.0);
-  await expect(numeral).toHaveText("60");
-  await expect(lines("rank").last()).toHaveCSS("opacity", "0");
-
-  // The line rests; the lesson has not started.
-  await playFoundations(page, 5.2);
+  // The count: the 60 are counted and the line that names them arrives with them.
+  await playFoundations(page, 1);
   await expect(numeral).toHaveText("60");
   await expect(lines("rank").last()).toHaveCSS("opacity", "1");
   await expect(lines("lesson").first()).toHaveCSS("opacity", "0");
 
   // The block has formed behind the leader and the lesson is complete.
-  await playFoundations(page, 13.6);
+  await playFoundations(page, 4);
   await expect(lines("lesson").last()).toHaveCSS("opacity", "1");
   await expect(lines("rank").first()).toHaveCSS("opacity", "0");
   await expect(lastPeg).toHaveAttribute(
@@ -1419,15 +1425,19 @@ test("Foundations plays as a held scene, one moment at a time", async ({
   );
 
   // The end: the last line is up and the route has run on.
-  await playFoundations(page, 19.8);
+  await playFoundations(page, 6);
   await expect(lines("carry").last()).toHaveCSS("opacity", "1");
   for (const route of await drawing.locator("[data-route]").all()) {
     await expect(route).toHaveCSS("stroke-dashoffset", "0px");
   }
 
   // Switching motion off mid-scene puts the count and the pegs back as drawn.
-  await playFoundations(page, 3.2);
-  await expect(numeral).not.toHaveText("60");
+  await playFoundations(page, 2);
+  await expect(lines("rank").first()).toHaveCSS("opacity", "0");
+  await expect(lastPeg).not.toHaveAttribute(
+    "transform",
+    new RegExp(`^${drawnPlace.replace(/[()]/g, "\\$&")} `),
+  );
   await page.getByRole("button", { name: /Bewegung/ }).click();
   await expect(numeral).toHaveText("60");
   // Lines the scene had faded out are back, too (its tweens were built after load).

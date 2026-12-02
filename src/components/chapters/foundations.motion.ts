@@ -3,6 +3,8 @@
 // the pegs are counted out one by one, then the point of the chapter: the red peg moves
 // first and the others follow. At the end it travels on down the route, because this
 // is something Mika takes with him, not a stop he leaves behind.
+// Nothing follows the wheel: scrolling reaches moments, and each plays in its own time
+// (tokens: moments). A line that belongs to an animation arrives with it.
 // Idle motion (the pennant, the block breathing, the glint) is CSS, on inner elements.
 import type { Scene } from "../../lib/motion";
 import { beatMoves, holdStage, visible } from "../../lib/motion/stage";
@@ -81,7 +83,7 @@ export const foundationsScene: Scene = () => {
 
   const release = holdStage(
     frame,
-    tokens.screens,
+    tokens.span / 4,
     (timeline) => {
       const { beatIn, beatOut } = beatMoves(timeline);
 
@@ -90,7 +92,7 @@ export const foundationsScene: Scene = () => {
       beatIn(rank[0], at.rank1);
 
       // 2. Sixty: a peg pops up on each tick, and the numeral counts with them.
-      beatIn(rank[1], at.rank2);
+      beatIn(rank[1], at.rank2, tokens.count.duration);
       timeline.set(pegsGroup, { autoAlpha: 1 }, 0);
       timeline.fromTo(
         numeral,
@@ -177,10 +179,18 @@ export const foundationsScene: Scene = () => {
         at.lesson,
       );
       beatIn(lesson[0], at.lesson1);
-      beatIn(lesson[1], at.lesson2);
+      beatIn(
+        lesson[1],
+        at.lesson2,
+        tokens.follow.span + tokens.follow.duration,
+      );
 
       // Respect earned both ways: one arc from the leader to the block, then one back.
-      beatIn(lesson[2], at.lesson3);
+      beatIn(
+        lesson[2],
+        at.lesson3,
+        tokens.arcs.gap + tokens.arcs.duration + tokens.arcs.head,
+      );
       timeline.set(arcs, { autoAlpha: 1 }, at.arcs);
       arcLines.forEach((line, index) => {
         const start = at.arcs + index * tokens.arcs.gap;
@@ -236,12 +246,13 @@ export const foundationsScene: Scene = () => {
         },
         at.ride,
       );
-      beatIn(carry[1], at.carry2);
+      beatIn(carry[1], at.carry2, tokens.ride.duration);
 
       // A short rest at the end, so the last line can be read before the scene lets go.
       timeline.set({}, {}, at.end);
     },
     wayIn,
+    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
   );
 
   // GSAP cannot put back what it did not write: when motion is switched off, show the
