@@ -190,14 +190,16 @@ html[data-motion="on"] .idle-shimmer--late {
 }
 
 /* The rail on phones: the route as a straight line at 10% (x = 39 of 390). A scene
-   whose route leaves the rail fades it with --rail, and with --rail-from: 1 lets it
-   start below a phone drawing (390 x 340) instead of at the top. */
+   whose route leaves the rail fades it with --rail, with --rail-from: 1 lets it start
+   below a phone drawing (390 x 340) instead of at the top, and with --rail-to ends it
+   above the frame's bottom. */
 .stage-frame::before {
   content: "";
   position: absolute;
   z-index: 1;
   inset-block: 0;
   top: calc(var(--rail-from, 0) * 100vw * 340 / 390 * var(--stage-fit, 1));
+  bottom: var(--rail-to, 0);
   opacity: var(--rail, 1);
   left: 10%;
   width: calc(var(--route-stroke-width) * 1px);
@@ -214,10 +216,12 @@ html[data-motion="on"] .stage-frame {
 /* iPhone browsers draw the page on under their floating toolbar, below the screen's
    edge. A held frame is fixed to the screen and ends above that area; what shows
    there is the page behind it: the box that keeps the frame's place (.pin-spacer).
-   Checked on a phone with one colour per layer, 2026-12-09. So that box takes the
-   scene's colour and carries the rail on; the script copies the header's tone to
-   <html> for this (wishTone in src/lib/motion/stage.ts). The frame gets the page's
-   colour, so the box never shows through a scene. */
+   Checked on a phone with one colour per layer, 2026-12-09. So that box is paper with
+   the rail on it (--rail-behind: transparent takes the rail away), and a layer over it takes the
+   scene's colour. The phone does not repaint that area when a colour changes, so the
+   layer is a plain colour that only fades in and out. The script copies the header's
+   tone to <html> for it (wishTone in src/lib/motion/stage.ts). The frame gets the
+   page's colour, so the box never shows through a scene. */
 @media (width < 60rem) {
   html[data-motion="on"] .stage-frame {
     background-color: var(--color-paper);
@@ -225,11 +229,7 @@ html[data-motion="on"] .stage-frame {
 
   html[data-motion="on"] .pin-spacer {
     --rail-half: calc(var(--route-stroke-width) * 0.5px);
-    --rail-colour: color-mix(
-      in srgb,
-      var(--color-route) calc(var(--rail, 1) * 100%),
-      transparent
-    );
+    --rail-colour: var(--rail-behind, var(--color-route));
 
     background-color: var(--color-paper) !important;
     background-image: linear-gradient(
@@ -239,15 +239,32 @@ html[data-motion="on"] .stage-frame {
       var(--rail-colour) calc(10% + var(--rail-half)),
       transparent calc(10% + var(--rail-half))
     );
-    transition: background-color var(--duration-tone) ease;
   }
 
-  html[data-motion="on"][data-tone="ink"] .pin-spacer {
-    background-color: var(--color-ink) !important;
+  /* The colour stays until the layer has faded out (the delay), and is there at once
+     when it fades in. */
+  html[data-motion="on"] .pin-spacer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-ink);
+    opacity: 0;
+    will-change: opacity;
+    transition:
+      opacity var(--duration-tone) ease,
+      background-color 0s linear var(--duration-tone);
+    pointer-events: none;
   }
 
-  html[data-motion="on"][data-tone="red"] .pin-spacer {
-    background-color: var(--color-route) !important;
+  html[data-motion="on"][data-tone] .pin-spacer::before {
+    opacity: 1;
+    transition:
+      opacity var(--duration-tone) ease,
+      background-color 0s;
+  }
+
+  html[data-motion="on"][data-tone="red"] .pin-spacer::before {
+    background-color: var(--color-route);
   }
 }
 
@@ -350,4 +367,47 @@ html[data-motion="on"] li:nth-child(3) .tag {
   to {
     rotate: 1.2deg;
   }
+}
+
+/* Temporary test mode (?probe, src/lib/motion/probe.ts), removed before merging. */
+.probe-box {
+  position: fixed;
+  z-index: 50;
+  top: 40%;
+  left: 15%;
+  padding: 0.5rem;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.probe-strip {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  width: 30%;
+  background-color: var(--color-brass);
+  pointer-events: none;
+}
+
+.probe-strip.is-on {
+  background-color: var(--color-meadow);
+}
+
+.probe-strip--fade {
+  left: 35%;
+  background-color: var(--color-meadow);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.probe-strip--fade.is-on {
+  opacity: 1;
+}
+
+.probe-strip--layer {
+  left: 70%;
+  will-change: transform;
 }

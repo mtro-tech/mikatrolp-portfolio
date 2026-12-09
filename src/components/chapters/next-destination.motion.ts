@@ -214,15 +214,27 @@ export const flightScene: Scene = ({ isDesktop }) => {
       // left edge goes (route.css draws it from these two values). It comes back with
       // the route after the landing, and then only from the drawing's lower edge down,
       // where that route meets it.
-      // (Set on the box around the held frame, so the page behind it follows.)
-      const rail = frame.closest(".pin-spacer") ?? frame;
+      // Until take-off the rail ends at the Lucerne pin (--rail-to in
+      // NextDestination.astro). The page behind the held frame shows no rail meanwhile.
+      const behind = frame.closest<HTMLElement>(".pin-spacer");
+      if (behind) timeline.set(behind, { "--rail-behind": "transparent" }, 0);
       timeline
-        .to(rail, { "--rail": 0, duration: tokens.rail.duration }, at.takeOff)
-        .set(rail, { "--rail-from": 1 })
+        .to(frame, { "--rail": 0, duration: tokens.rail.duration }, at.takeOff)
+        .set(
+          frame,
+          { "--rail-from": 1, "--rail-to": "0px" },
+          at.takeOff + tokens.rail.duration,
+        )
         .to(
-          rail,
+          frame,
           { "--rail": 1, duration: tokens.rail.duration },
           at.route + tokens.route.duration - tokens.rail.duration,
+        );
+      if (behind)
+        timeline.set(
+          behind,
+          { "--rail-behind": "var(--color-route)" },
+          at.route + tokens.route.duration,
         );
       // The night line is inside the stretch that follows the scroll, so it must
       // not: it starts at its point and plays by itself, never left half shown.
