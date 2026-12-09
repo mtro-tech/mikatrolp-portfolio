@@ -48,6 +48,12 @@ export type Moment = { at: number; to: number; follow?: boolean };
  * `options.rests` are the places the scene comes to rest on (quarter screens with
  * moments, timeline positions without): when the reader stops scrolling near one, the
  * page glides the last bit to it (see restOn).
+ *
+ * `options.tones`: iPhone browsers show the page behind a held frame under their
+ * toolbar, and do not redraw it when something changes there (tried on a phone,
+ * 2026-12-09: a new background colour, a layer's opacity and a fixed strip all failed).
+ * So the colours are painted into that page once, at the stretch of scrolling where
+ * the scene has them: scrolling brings the colour under the toolbar by itself.
  */
 export function holdStage(
   frame: Element,
@@ -59,6 +65,8 @@ export function holdStage(
     rests?: readonly number[];
     moments?: readonly Moment[];
     span?: number;
+    /** The colours the scene fills the frame with, in timeline positions. */
+    tones?: readonly { tone: "ink" | "red"; from: number; to: number }[];
   } = {},
 ): () => void {
   // The frame's section: the frame itself is taken out of the flow while it is held.
@@ -165,6 +173,41 @@ export function holdStage(
     timeline.time(0, true).invalidate().time(time, true);
   };
 
+  // The scene's colours on the page behind the frame (route.css, --behind-tones).
+  const paintBehind = () => {
+    const behind = frame.parentElement;
+    const total = stepped ? span : timeline.duration();
+    if (!options.tones || !total || !behind?.classList.contains("pin-spacer"))
+      return;
+    const run = window.innerHeight * length;
+    const top = (frame as HTMLElement).offsetHeight;
+    const steps = 400;
+    const bands: string[] = [];
+    for (const { tone, from, to } of options.tones) {
+      let start: number | undefined;
+      for (let step = 0; step <= steps + 1; step += 1) {
+        const position = (total * step) / steps;
+        const time = stepped ? wanted(position).time : position;
+        const on = step <= steps && time >= from && time < to;
+        if (on && start === undefined) start = step;
+        if (on || start === undefined) continue;
+        const a = Math.round(top + (run * start) / steps);
+        const b = Math.round(top + (run * step) / steps + tokens.under);
+        const colour = `var(--color-${tone === "ink" ? "ink" : "route"})`;
+        bands.push(
+          `linear-gradient(to bottom, transparent ${a}px, ${colour} ${a}px, ${colour} ${b}px, transparent ${b}px)`,
+        );
+        start = undefined;
+      }
+    }
+    (behind as HTMLElement).style.setProperty(
+      "--behind-tones",
+      bands.join(", ") || "none",
+    );
+  };
+  paintBehind();
+  ScrollTrigger.addEventListener("refresh", paintBehind);
+
   let unrest: (() => void) | undefined;
   let built = false;
   // A plain observer, for the same reason as above.
@@ -179,6 +222,7 @@ export function holdStage(
       }
       build(timeline);
       built = true;
+      paintBehind();
       // If the reader jumped straight into the scene, show the moment they are at.
       if (!stepped) timeline.progress(held?.progress ?? 0);
       follow();
@@ -203,8 +247,9 @@ export function holdStage(
       gsap.killTweensOf(timeline);
       if (entering) gsap.killTweensOf(entering);
     }
+    ScrollTrigger.removeEventListener("refresh", paintBehind);
     // A scene may have coloured the header (toneHeader); GSAP cannot revert that.
-    delete document.querySelector("header")?.dataset.tone;
+    wishTone(timeline);
   };
 }
 
@@ -254,6 +299,40 @@ function restOn(trigger: ScrollTrigger, shares: () => number[]) {
       easing: tokens.rest.easing,
     });
     snaps.set(lenis, snap);
+    const points = snap.snaps;
+    // The glide after a swipe, a spin of the wheel or a push on the trackpad would
+    // coast across several moments, and they would be skipped. It ends at the next
+    // rest point on its way instead: one push, one moment. Lenis sets the glide right
+    // after this event, hence the microtask.
+    lenis.on("virtual-scroll", ({ event }) => {
+      const wheel = event.type === "wheel";
+      if (!wheel && event.type !== "touchend") return;
+      queueMicrotask(() => {
+        const from = lenis.scroll;
+        const to = lenis.targetScroll;
+        const down = to > from;
+        const passed = [...points.values()]
+          .map((point) => point.value)
+          .filter((value) =>
+            down
+              ? value > from + tokens.rest.near && value < to
+              : value < from - tokens.rest.near && value > to,
+          );
+        if (passed.length === 0) return;
+        // A wheel or trackpad goes on sending after the push: until the page has
+        // come to rest that is ignored (`lock`), or it would run on to the next one.
+        lenis.scrollTo(
+          down ? Math.min(...passed) : Math.max(...passed),
+          wheel
+            ? {
+                lock: true,
+                duration: tokens.rest.duration,
+                easing: tokens.rest.easing,
+              }
+            : { lerp: lenis.options.syncTouchLerp },
+        );
+      });
+    });
   }
   const helper = snap;
   let remove: (() => void)[] = [];
@@ -287,21 +366,30 @@ export function toneHeader(
   from: number,
   to: number,
 ) {
+  let on = false;
+  onTime(timeline, (time) => {
+    const now = time >= from && time < to;
+    if (now === on) return;
+    on = now;
+    wishTone(timeline, now ? tone : undefined);
+  });
+}
+
+// Which scenes want the header in their colour at the moment. After a jump from one
+// coloured scene into another, the one left behind lets go of its colour after the
+// new one has asked for its own, in any order and even for the same colour: so the
+// header shows what is still wished for, not what was set last.
+const wishes = new Map<object, "ink" | "red">();
+
+/** `scene` (any object that stands for it) wants the header in `tone`, or no longer. */
+export function wishTone(scene: object, tone?: "ink" | "red") {
+  if (tone) wishes.set(scene, tone);
+  else wishes.delete(scene);
+  const wished = [...wishes.values()].pop();
   const header = document.querySelector("header");
   if (!header) return;
-  // A scene only takes back a colour it gave: several scenes use the same one, and
-  // their timelines are rendered at other moments too (when they are built, and
-  // after the page is re-measured).
-  let given = false;
-  onTime(timeline, (time) => {
-    if (time >= from && time < to) {
-      header.dataset.tone = tone;
-      given = true;
-    } else if (given) {
-      given = false;
-      if (header.dataset.tone === tone) delete header.dataset.tone;
-    }
-  });
+  if (wished) header.dataset.tone = wished;
+  else delete header.dataset.tone;
 }
 
 /**

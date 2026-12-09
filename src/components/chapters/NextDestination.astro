@@ -128,6 +128,12 @@ const drawing = { origin, place, date, hotel };
 
   /* Phones: the drawing in the top 46% of the frame, the text below. The drawing
      shrinks from the rail's top if the screen is short (--stage-fit, src/lib/scroll.ts). */
+  /* The rail ends at the Lucerne pin (y = 150 of the 390-wide drawing): from there
+     the route is the plane's. The flight's timeline moves it (next-destination.motion.ts). */
+  :global(html[data-motion="on"]) .stage-frame {
+    --rail-to: calc(100% - 100vw * 150 / 390 * var(--stage-fit, 1));
+  }
+
   :global(html[data-motion="on"]) .scene {
     --zoom: var(--stage-fit, 1);
 

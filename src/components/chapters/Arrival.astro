@@ -42,8 +42,10 @@ const { stage, heading, line, place, coordinates } = Astro.props;
   /* The stage fills the first screen below the sticky header. --u is the length of one
      drawing unit of the scene (ArrivalScene.astro), so the copy can be placed against
      the skyline at every screen size. */
+  /* Phones: taller than the screen. Their browsers draw the page on under the floating
+     toolbar, below the screen's edge, and the next chapter's start showed there. */
   .arrival {
-    --stage-h: max(calc(100svh - var(--header-height)), 34rem);
+    --stage-h: max(calc(100lvh - var(--header-height) + 7rem), 34rem);
     --u: calc(100cqw / 390);
 
     container-type: inline-size;
@@ -95,6 +97,7 @@ const { stage, heading, line, place, coordinates } = Astro.props;
   /* Desktop: the copy stands on the hills, left of the towers (skyline at y = 700). */
   @media (width >= 60rem) {
     .arrival {
+      --stage-h: max(calc(100svh - var(--header-height)), 34rem);
       --u: calc(100cqw / 1440);
     }
 

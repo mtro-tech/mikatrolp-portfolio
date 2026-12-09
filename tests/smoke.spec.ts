@@ -1690,3 +1690,93 @@ test("the hero's drawings are not visible before they animate in", async ({
     }
   }
 });
+
+// How far into Foundations the page is, in quarter screens (as its rests are given).
+const intoFoundations = (page: Page) =>
+  page.evaluate(() => {
+    const frame = document.querySelector(
+      "[data-foundations] [data-stage-frame]",
+    )!;
+    const spacer = frame.closest(".pin-spacer")!;
+    const top =
+      spacer.getBoundingClientRect().top +
+      window.scrollY -
+      document.querySelector("header")!.offsetHeight;
+    return (window.scrollY - top) / (window.innerHeight / 4);
+  });
+
+test("a hard spin of the wheel stops at the next rest point", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "needs a mouse wheel");
+  await page.goto("/en/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+  await playFoundations(page, 0);
+  await page.waitForTimeout(600);
+  const start = await intoFoundations(page);
+  await page.mouse.move(700, 400);
+  // Left alone, this would carry the page two screens on, past five rest points.
+  for (let turn = 0; turn < 6; turn += 1) await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(2500);
+  const next = motion.foundations.rests.find((rest) => rest > start + 0.05)!;
+  expect(Math.abs((await intoFoundations(page)) - next)).toBeLessThan(0.1);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a fast swipe stops at the next rest point", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "touch scrolling");
+    await page.goto("/en/");
+    await expect(page.locator("html")).toHaveAttribute("data-motion-ready", "");
+    const { rests } = motion.foundations;
+    await playFoundations(page, 0);
+    await page.waitForTimeout(600);
+    const into = () => intoFoundations(page);
+    // A hard flick: 70 pixels a frame for five frames, then let go. The events are made
+    // in the page, one per frame as a finger makes them (sent through the browser's
+    // debugger they arrive too slowly, and the flick has no speed).
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const send = (type: string, y: number) => {
+            const touch = new Touch({
+              identifier: 1,
+              target: document.body,
+              clientX: 195,
+              clientY: y,
+            });
+            const touches = type === "touchend" ? [] : [touch];
+            window.dispatchEvent(
+              new TouchEvent(type, {
+                touches,
+                targetTouches: touches,
+                changedTouches: [touch],
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          };
+          let step = 0;
+          send("touchstart", 750);
+          const next = () => {
+            step += 1;
+            send("touchmove", 750 - step * 70);
+            if (step < 5) requestAnimationFrame(next);
+            else {
+              send("touchend", 750 - step * 70);
+              done();
+            }
+          };
+          requestAnimationFrame(next);
+        }),
+    );
+    const released = await into();
+    // Left alone, the glide would carry on past three rest points.
+    await page.waitForTimeout(2500);
+    const next = rests.find((rest) => rest > released + 0.05)!;
+    expect(Math.abs((await into()) - next)).toBeLessThan(0.1);
+  });
+});

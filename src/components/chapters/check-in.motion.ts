@@ -10,7 +10,13 @@
 // Idle motion (the key swaying, flecks, shimmer) is CSS, on inner elements.
 import { gsap } from "gsap";
 import type { Scene } from "../../lib/motion";
-import { cues, holdStage, onTime, visible } from "../../lib/motion/stage";
+import {
+  cues,
+  holdStage,
+  onTime,
+  visible,
+  wishTone,
+} from "../../lib/motion/stage";
 import { checkIn as tokens, stage } from "../../lib/motion/tokens";
 
 // Drawn paths declare pathLength="1000" (CheckInScene.astro).
@@ -154,8 +160,6 @@ export const checkInScene: Scene = ({ isDesktop }) => {
         // The header joins the dark scene once the circle has reached it, and leaves
         // as the circle pulls back (reachesHeader: that share of the door's opening).
         let dark = false;
-        // Only take back a colour this scene gave (other scenes use ink too).
-        let given = false;
         onTime(timeline, (time) => {
           const now = time >= at.door && time < at.close;
           if (now === dark || !header) return;
@@ -164,15 +168,9 @@ export const checkInScene: Scene = ({ isDesktop }) => {
           const wait =
             tokens.door.duration *
             (now ? tokens.door.reachesHeader : 1 - tokens.door.reachesHeader);
-          toneCall = gsap.delayedCall(wait, () => {
-            if (now) {
-              header.dataset.tone = "ink";
-              given = true;
-            } else if (given) {
-              given = false;
-              delete header.dataset.tone;
-            }
-          });
+          toneCall = gsap.delayedCall(wait, () =>
+            wishTone(timeline, now ? "ink" : undefined),
+          );
         });
       }
       show(flecks, at.door, { autoAlpha: 0 }, { autoAlpha: 1, ...opening });
@@ -292,7 +290,11 @@ export const checkInScene: Scene = ({ isDesktop }) => {
       timeline.set({}, {}, at.end);
     },
     undefined,
-    { scrub: tokens.scrub, rests: tokens.rests },
+    {
+      scrub: tokens.scrub,
+      rests: tokens.rests,
+      tones: [{ tone: "ink", from: at.door, to: at.close }],
+    },
   );
 
   return () => {

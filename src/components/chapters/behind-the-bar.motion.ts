@@ -557,6 +557,13 @@ export const barScene: Scene = ({ isDesktop }) => {
         approach.edge,
       );
     },
-    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
+    {
+      moments: tokens.moments,
+      span: tokens.span,
+      rests: tokens.rests,
+      tones: [
+        { tone: "red", from: at.flood, to: at.drain + tokens.flood.duration },
+      ],
+    },
   );
 };

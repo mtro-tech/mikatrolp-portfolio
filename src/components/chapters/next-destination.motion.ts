@@ -210,6 +210,32 @@ export const flightScene: Scene = ({ isDesktop }) => {
         },
         at.takeOff,
       );
+      // Phones: in the air the route is the plane's trail, so the straight rail on the
+      // left edge goes (route.css draws it from these two values). It comes back with
+      // the route after the landing, and then only from the drawing's lower edge down,
+      // where that route meets it.
+      // Until take-off the rail ends at the Lucerne pin (--rail-to in
+      // NextDestination.astro). The page behind the held frame shows no rail meanwhile.
+      const behind = frame.closest<HTMLElement>(".pin-spacer");
+      if (behind) timeline.set(behind, { "--rail-behind": "transparent" }, 0);
+      timeline
+        .to(frame, { "--rail": 0, duration: tokens.rail.duration }, at.takeOff)
+        .set(
+          frame,
+          { "--rail-from": 1, "--rail-to": "0px" },
+          at.takeOff + tokens.rail.duration,
+        )
+        .to(
+          frame,
+          { "--rail": 1, duration: tokens.rail.duration },
+          at.route + tokens.route.duration - tokens.rail.duration,
+        );
+      if (behind)
+        timeline.set(
+          behind,
+          { "--rail-behind": "var(--color-route)" },
+          at.route + tokens.route.duration,
+        );
       // The night line is inside the stretch that follows the scroll, so it must
       // not: it starts at its point and plays by itself, never left half shown.
       const lineCues = cues(timeline);
@@ -347,7 +373,14 @@ export const flightScene: Scene = ({ isDesktop }) => {
         approach.plane,
       );
     },
-    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
+    {
+      moments: tokens.moments,
+      span: tokens.span,
+      rests: tokens.rests,
+      tones: [
+        { tone: "ink", from: at.dusk, to: at.dawn + tokens.night.duration },
+      ],
+    },
   );
   // Before either timeline is built the strip must already be at its start: the
   // finished drawing (slid to the skyline) is only for the motion-off version.

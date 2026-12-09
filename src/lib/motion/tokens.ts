@@ -40,10 +40,14 @@ export const stage = {
    */
   rest: {
     reach: "20%",
+    /** A swipe that starts within this many pixels of a rest point is already on it. */
+    near: 4,
     wait: 220,
     duration: 0.8,
     easing: (t: number) => 1 - (1 - t) ** 3,
   },
+  /** Pixels of page a phone browser shows under its toolbar, below a held frame. */
+  under: 140,
 } as const;
 
 /** Peak 1: the scroll into the map at the end of the Arrival hero. */
@@ -517,6 +521,8 @@ export const flight = {
   /** Windows light up one by one. */
   windows: { duration: 0.2, stagger: 0.025 },
   route: { duration: 1.2 },
+  /** The phone's rail fades out at take-off and comes back when the route runs on. */
+  rail: { duration: 0.4 },
 } as const;
 
 /**

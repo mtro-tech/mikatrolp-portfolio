@@ -302,6 +302,13 @@ export const conciergeScene: Scene = ({ isDesktop }) => {
         approach.bell,
       );
     },
-    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
+    {
+      moments: tokens.moments,
+      span: tokens.span,
+      rests: tokens.rests,
+      tones: [
+        { tone: "ink", from: at.door, to: at.close + tokens.door.duration },
+      ],
+    },
   );
 };

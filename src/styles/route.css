@@ -189,12 +189,18 @@ html[data-motion="on"] .idle-shimmer--late {
   overflow: clip;
 }
 
-/* The rail on phones: the route as a straight line at 10% (x = 39 of 390). */
+/* The rail on phones: the route as a straight line at 10% (x = 39 of 390). A scene
+   whose route leaves the rail fades it with --rail, with --rail-from: 1 lets it start
+   below a phone drawing (390 x 340) instead of at the top, and with --rail-to ends it
+   above the frame's bottom. */
 .stage-frame::before {
   content: "";
   position: absolute;
   z-index: 1;
   inset-block: 0;
+  top: calc(var(--rail-from, 0) * 100vw * 340 / 390 * var(--stage-fit, 1));
+  bottom: var(--rail-to, 0);
+  opacity: var(--rail, 1);
   left: 10%;
   width: calc(var(--route-stroke-width) * 1px);
   translate: -50% 0;
@@ -202,7 +208,40 @@ html[data-motion="on"] .idle-shimmer--late {
 }
 
 html[data-motion="on"] .stage-frame {
-  height: max(calc(100svh - var(--header-height)), 34rem);
+  /* The large viewport: on phones the browser's toolbar shrinks while scrolling, and a
+     frame of the small one left a strip of page under every scene. */
+  height: max(calc(100lvh - var(--header-height)), 34rem);
+}
+
+/* iPhone browsers draw the page on under their floating toolbar, below the screen's
+   edge. A held frame is fixed to the screen and ends above that area; what shows
+   there is the page behind it: the box that keeps the frame's place (.pin-spacer).
+   Checked on a phone with one colour per layer, 2026-12-09. The phone does not redraw
+   that area when something changes, so everything on the box is painted once: paper,
+   the rail (--rail-behind: transparent takes it away), and the scene's colours at the
+   stretches of scrolling where the scene has them (--behind-tones, set by holdStage
+   in src/lib/motion/stage.ts). The frame gets the page's colour, so the box never
+   shows through a scene. */
+@media (width < 60rem) {
+  html[data-motion="on"] .stage-frame {
+    background-color: var(--color-paper);
+  }
+
+  html[data-motion="on"] .pin-spacer {
+    --rail-half: calc(var(--route-stroke-width) * 0.5px);
+    --rail-colour: var(--rail-behind, var(--color-route));
+
+    background-color: var(--color-paper) !important;
+    background-image:
+      linear-gradient(
+        to right,
+        transparent calc(10% - var(--rail-half)),
+        var(--rail-colour) calc(10% - var(--rail-half)),
+        var(--rail-colour) calc(10% + var(--rail-half)),
+        transparent calc(10% + var(--rail-half))
+      ),
+      var(--behind-tones, none);
+  }
 }
 
 /* The text slot: stacked lines without motion; with motion, beats share one place
