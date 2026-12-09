@@ -376,3 +376,17 @@ html[data-motion="on"] li:nth-child(3) .tag {
     rotate: 1.2deg;
   }
 }
+
+/* Temporary test mode (?probe, src/lib/motion/probe.ts), removed before merging. */
+.probe-box {
+  position: fixed;
+  z-index: 50;
+  top: 40%;
+  left: 15%;
+  padding: 0.5rem;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
