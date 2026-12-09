@@ -83,8 +83,6 @@ export function holdStage(
     end: () => `+=${window.innerHeight * length}`,
     pin: true,
     invalidateOnRefresh: true,
-    // route.css colours the page behind a held frame (phones show it under their toolbar).
-    toggleClass: "is-held",
   };
   const timeline = stepped
     ? gsap.timeline({ paused: true, defaults: { ease: "none" } })
@@ -342,11 +340,16 @@ const wishes = new Map<object, "ink" | "red">();
 export function wishTone(scene: object, tone?: "ink" | "red") {
   if (tone) wishes.set(scene, tone);
   else wishes.delete(scene);
-  const header = document.querySelector("header");
-  if (!header) return;
   const wished = [...wishes.values()].pop();
-  if (wished) header.dataset.tone = wished;
-  else delete header.dataset.tone;
+  // On <html> too: route.css colours the page behind a held frame with it.
+  for (const element of [
+    document.querySelector("header"),
+    document.documentElement,
+  ]) {
+    if (!element) continue;
+    if (wished) element.dataset.tone = wished;
+    else delete element.dataset.tone;
+  }
 }
 
 /**

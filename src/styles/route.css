@@ -210,14 +210,16 @@ html[data-motion="on"] .stage-frame {
 /* Phone browsers draw the page on under their floating toolbar, below the screen's
    edge. A held frame is fixed to the screen and is not drawn there; what shows is the
    page behind it: the empty box that keeps the frame's place (.pin-spacer). So that
-   box takes the scene's colour (the header's tone) and carries the rail on. The frame
-   itself gets the page's colour, so the box never shows through the scene. */
+   box takes the scene's colour and carries the rail on; the script copies the header's
+   tone to <html> for this (wishTone in src/lib/motion/stage.ts; a :has() on the header
+   cost Lighthouse points). The frame itself gets the page's colour, so the box never
+   shows through the scene. */
 @media (width < 60rem) {
-  html[data-motion="on"] .stage-frame.is-held {
+  html[data-motion="on"] .stage-frame {
     background-color: var(--color-paper);
   }
 
-  html[data-motion="on"] .pin-spacer:has(> .stage-frame.is-held) {
+  html[data-motion="on"] .pin-spacer {
     --rail-half: calc(var(--route-stroke-width) * 0.5px);
 
     background-color: var(--color-paper);
@@ -231,13 +233,11 @@ html[data-motion="on"] .stage-frame {
     transition: background-color var(--duration-tone) ease;
   }
 
-  html[data-motion="on"]:has(.site-header[data-tone="ink"])
-    .pin-spacer:has(> .stage-frame.is-held) {
+  html[data-motion="on"][data-tone="ink"] .pin-spacer {
     background-color: var(--color-ink);
   }
 
-  html[data-motion="on"]:has(.site-header[data-tone="red"])
-    .pin-spacer:has(> .stage-frame.is-held) {
+  html[data-motion="on"][data-tone="red"] .pin-spacer {
     background-color: var(--color-route);
   }
 }
