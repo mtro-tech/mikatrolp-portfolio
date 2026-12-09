@@ -214,11 +214,13 @@ export const flightScene: Scene = ({ isDesktop }) => {
       // left edge goes (route.css draws it from these two values). It comes back with
       // the route after the landing, and then only from the drawing's lower edge down,
       // where that route meets it.
+      // (Set on the box around the held frame, so the page behind it follows.)
+      const rail = frame.closest(".pin-spacer") ?? frame;
       timeline
-        .to(frame, { "--rail": 0, duration: tokens.rail.duration }, at.takeOff)
-        .set(frame, { "--rail-from": 1 })
+        .to(rail, { "--rail": 0, duration: tokens.rail.duration }, at.takeOff)
+        .set(rail, { "--rail-from": 1 })
         .to(
-          frame,
+          rail,
           { "--rail": 1, duration: tokens.rail.duration },
           at.route + tokens.route.duration - tokens.rail.duration,
         );

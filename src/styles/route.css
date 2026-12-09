@@ -211,43 +211,43 @@ html[data-motion="on"] .stage-frame {
   height: max(calc(100lvh - var(--header-height)), 34rem);
 }
 
-/* Safari on iOS 26 (and the other iPhone browsers, which use its engine) fills the
-   area under its floating toolbar with one colour. Which one is not documented and
-   cannot be seen in a test browser; reports name the background of an element fixed
-   near the bottom edge (a held frame, or a thin strip made for it), else the page's
-   background. So while a scene fills the frame with a colour, all three take it:
-   the frame, a strip at the bottom edge and the page. The script copies the header's
-   tone to <html> for this, and sets the theme colour (wishTone in
-   src/lib/motion/stage.ts; a :has() on the header cost Lighthouse points). */
+/* iPhone browsers draw the page on under their floating toolbar, below the screen's
+   edge. A held frame is fixed to the screen and ends above that area; what shows
+   there is the page behind it: the box that keeps the frame's place (.pin-spacer).
+   Checked on a phone with one colour per layer, 2026-12-09. So that box takes the
+   scene's colour and carries the rail on; the script copies the header's tone to
+   <html> for this (wishTone in src/lib/motion/stage.ts). The frame gets the page's
+   colour, so the box never shows through a scene. */
 @media (width < 60rem) {
   html[data-motion="on"] .stage-frame {
     background-color: var(--color-paper);
+  }
+
+  html[data-motion="on"] .pin-spacer {
+    --rail-half: calc(var(--route-stroke-width) * 0.5px);
+    --rail-colour: color-mix(
+      in srgb,
+      var(--color-route) calc(var(--rail, 1) * 100%),
+      transparent
+    );
+
+    background-color: var(--color-paper) !important;
+    background-image: linear-gradient(
+      to right,
+      transparent calc(10% - var(--rail-half)),
+      var(--rail-colour) calc(10% - var(--rail-half)),
+      var(--rail-colour) calc(10% + var(--rail-half)),
+      transparent calc(10% + var(--rail-half))
+    );
     transition: background-color var(--duration-tone) ease;
   }
 
-  html[data-motion="on"][data-tone] body::after {
-    content: "";
-    position: fixed;
-    z-index: 5;
-    bottom: -8px;
-    left: 0;
-    width: 100%;
-    height: 12px;
-    background-color: var(--tone);
-    pointer-events: none;
+  html[data-motion="on"][data-tone="ink"] .pin-spacer {
+    background-color: var(--color-ink) !important;
   }
 
-  html[data-motion="on"][data-tone="ink"] {
-    --tone: var(--color-ink);
-  }
-
-  html[data-motion="on"][data-tone="red"] {
-    --tone: var(--color-route);
-  }
-
-  html[data-motion="on"][data-tone],
-  html[data-motion="on"][data-tone] :is(body, .stage-frame) {
-    background-color: var(--tone);
+  html[data-motion="on"][data-tone="red"] .pin-spacer {
+    background-color: var(--color-route) !important;
   }
 }
 
@@ -350,48 +350,4 @@ html[data-motion="on"] li:nth-child(3) .tag {
   to {
     rotate: 1.2deg;
   }
-}
-
-/* Temporary test mode (?probe, src/lib/motion/probe.ts), removed before merging: one
-   colour per layer that could show under a phone browser's toolbar.
-   page root: green · body: brass · the box behind a held frame: red ·
-   the held frame: darker paper · the strip fixed at the bottom edge: ink. */
-html.probe {
-  background-color: var(--color-meadow) !important;
-}
-
-html.probe body {
-  background-color: var(--color-brass) !important;
-}
-
-html.probe .pin-spacer {
-  background-color: var(--color-route) !important;
-}
-
-html.probe .stage-frame {
-  background-color: var(--color-paper-deep) !important;
-}
-
-html.probe body::after {
-  content: "";
-  position: fixed;
-  z-index: 5;
-  bottom: -8px;
-  left: 0;
-  width: 100%;
-  height: 12px;
-  background-color: var(--color-ink) !important;
-}
-
-.probe-box {
-  position: fixed;
-  z-index: 50;
-  top: 40%;
-  left: 15%;
-  padding: 0.5rem;
-  background-color: var(--color-paper);
-  color: var(--color-ink);
-  font-size: 0.8rem;
-  line-height: 1.4;
-  pointer-events: none;
 }

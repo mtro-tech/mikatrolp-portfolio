@@ -341,7 +341,7 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
   if (tone) wishes.set(scene, tone);
   else wishes.delete(scene);
   const wished = [...wishes.values()].pop();
-  // On <html> too: route.css gives the held frame the scene's colour with it.
+  // On <html> too: route.css colours the page behind a held frame with it.
   for (const element of [
     document.querySelector("header"),
     document.documentElement,
@@ -350,24 +350,6 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
     if (wished) element.dataset.tone = wished;
     else delete element.dataset.tone;
   }
-  // Phone browsers that colour their own bars read this (see route.css).
-  let theme = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"]',
-  );
-  if (!theme) {
-    theme = document.createElement("meta");
-    theme.name = "theme-color";
-    document.head.append(theme);
-  }
-  theme.content = getComputedStyle(document.documentElement)
-    .getPropertyValue(
-      wished === "ink"
-        ? "--color-ink"
-        : wished === "red"
-          ? "--color-route"
-          : "--color-paper",
-    )
-    .trim();
 }
 
 /**
