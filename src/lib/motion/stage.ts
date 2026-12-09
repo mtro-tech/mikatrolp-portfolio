@@ -341,7 +341,7 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
   if (tone) wishes.set(scene, tone);
   else wishes.delete(scene);
   const wished = [...wishes.values()].pop();
-  // On <html> too: route.css colours the page behind a held frame with it.
+  // On <html> too: route.css gives the held frame the scene's colour with it.
   for (const element of [
     document.querySelector("header"),
     document.documentElement,

@@ -207,37 +207,23 @@ html[data-motion="on"] .stage-frame {
   height: max(calc(100lvh - var(--header-height)), 34rem);
 }
 
-/* Phone browsers draw the page on under their floating toolbar, below the screen's
-   edge. A held frame is fixed to the screen and is not drawn there; what shows is the
-   page behind it: the empty box that keeps the frame's place (.pin-spacer). So that
-   box takes the scene's colour and carries the rail on; the script copies the header's
+/* Safari on iOS 26 (and the other iPhone browsers, which use its engine) fills the
+   area under its floating toolbar with the background colour of an element that is
+   fixed near the screen's bottom edge: a held frame. A scene's colour is a layer inside
+   the frame, so the frame itself takes that colour too; the script copies the header's
    tone to <html> for this (wishTone in src/lib/motion/stage.ts; a :has() on the header
-   cost Lighthouse points). The frame itself gets the page's colour, so the box never
-   shows through the scene. */
+   cost Lighthouse points). */
 @media (width < 60rem) {
   html[data-motion="on"] .stage-frame {
     background-color: var(--color-paper);
-  }
-
-  html[data-motion="on"] .pin-spacer {
-    --rail-half: calc(var(--route-stroke-width) * 0.5px);
-
-    background-color: var(--color-paper);
-    background-image: linear-gradient(
-      to right,
-      transparent calc(10% - var(--rail-half)),
-      var(--color-route) calc(10% - var(--rail-half)),
-      var(--color-route) calc(10% + var(--rail-half)),
-      transparent calc(10% + var(--rail-half))
-    );
     transition: background-color var(--duration-tone) ease;
   }
 
-  html[data-motion="on"][data-tone="ink"] .pin-spacer {
+  html[data-motion="on"][data-tone="ink"] .stage-frame {
     background-color: var(--color-ink);
   }
 
-  html[data-motion="on"][data-tone="red"] .pin-spacer {
+  html[data-motion="on"][data-tone="red"] .stage-frame {
     background-color: var(--color-route);
   }
 }
