@@ -83,7 +83,7 @@ export function holdStage(
     end: () => `+=${window.innerHeight * length}`,
     pin: true,
     invalidateOnRefresh: true,
-    // route.css lets a held frame's colour run on below the screen's edge.
+    // route.css colours the page behind a held frame (phones show it under their toolbar).
     toggleClass: "is-held",
   };
   const timeline = stepped
@@ -206,7 +206,7 @@ export function holdStage(
       if (entering) gsap.killTweensOf(entering);
     }
     // A scene may have coloured the header (toneHeader); GSAP cannot revert that.
-    delete document.querySelector("header")?.dataset.tone;
+    wishTone(timeline);
   };
 }
 
@@ -323,21 +323,30 @@ export function toneHeader(
   from: number,
   to: number,
 ) {
+  let on = false;
+  onTime(timeline, (time) => {
+    const now = time >= from && time < to;
+    if (now === on) return;
+    on = now;
+    wishTone(timeline, now ? tone : undefined);
+  });
+}
+
+// Which scenes want the header in their colour at the moment. After a jump from one
+// coloured scene into another, the one left behind lets go of its colour after the
+// new one has asked for its own, in any order and even for the same colour: so the
+// header shows what is still wished for, not what was set last.
+const wishes = new Map<object, "ink" | "red">();
+
+/** `scene` (any object that stands for it) wants the header in `tone`, or no longer. */
+export function wishTone(scene: object, tone?: "ink" | "red") {
+  if (tone) wishes.set(scene, tone);
+  else wishes.delete(scene);
   const header = document.querySelector("header");
   if (!header) return;
-  // A scene only takes back a colour it gave: several scenes use the same one, and
-  // their timelines are rendered at other moments too (when they are built, and
-  // after the page is re-measured).
-  let given = false;
-  onTime(timeline, (time) => {
-    if (time >= from && time < to) {
-      header.dataset.tone = tone;
-      given = true;
-    } else if (given) {
-      given = false;
-      if (header.dataset.tone === tone) delete header.dataset.tone;
-    }
-  });
+  const wished = [...wishes.values()].pop();
+  if (wished) header.dataset.tone = wished;
+  else delete header.dataset.tone;
 }
 
 /**
