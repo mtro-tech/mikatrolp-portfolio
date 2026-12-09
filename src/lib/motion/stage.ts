@@ -350,6 +350,24 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
     if (wished) element.dataset.tone = wished;
     else delete element.dataset.tone;
   }
+  // Phone browsers that colour their own bars read this (see route.css).
+  let theme = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (!theme) {
+    theme = document.createElement("meta");
+    theme.name = "theme-color";
+    document.head.append(theme);
+  }
+  theme.content = getComputedStyle(document.documentElement)
+    .getPropertyValue(
+      wished === "ink"
+        ? "--color-ink"
+        : wished === "red"
+          ? "--color-route"
+          : "--color-paper",
+    )
+    .trim();
 }
 
 /**

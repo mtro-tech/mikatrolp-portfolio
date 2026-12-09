@@ -208,23 +208,42 @@ html[data-motion="on"] .stage-frame {
 }
 
 /* Safari on iOS 26 (and the other iPhone browsers, which use its engine) fills the
-   area under its floating toolbar with the background colour of an element that is
-   fixed near the screen's bottom edge: a held frame. A scene's colour is a layer inside
-   the frame, so the frame itself takes that colour too; the script copies the header's
-   tone to <html> for this (wishTone in src/lib/motion/stage.ts; a :has() on the header
-   cost Lighthouse points). */
+   area under its floating toolbar with one colour. Which one is not documented and
+   cannot be seen in a test browser; reports name the background of an element fixed
+   near the bottom edge (a held frame, or a thin strip made for it), else the page's
+   background. So while a scene fills the frame with a colour, all three take it:
+   the frame, a strip at the bottom edge and the page. The script copies the header's
+   tone to <html> for this, and sets the theme colour (wishTone in
+   src/lib/motion/stage.ts; a :has() on the header cost Lighthouse points). */
 @media (width < 60rem) {
   html[data-motion="on"] .stage-frame {
     background-color: var(--color-paper);
     transition: background-color var(--duration-tone) ease;
   }
 
-  html[data-motion="on"][data-tone="ink"] .stage-frame {
-    background-color: var(--color-ink);
+  html[data-motion="on"][data-tone] body::after {
+    content: "";
+    position: fixed;
+    z-index: 5;
+    bottom: -8px;
+    left: 0;
+    width: 100%;
+    height: 12px;
+    background-color: var(--tone);
+    pointer-events: none;
   }
 
-  html[data-motion="on"][data-tone="red"] .stage-frame {
-    background-color: var(--color-route);
+  html[data-motion="on"][data-tone="ink"] {
+    --tone: var(--color-ink);
+  }
+
+  html[data-motion="on"][data-tone="red"] {
+    --tone: var(--color-route);
+  }
+
+  html[data-motion="on"][data-tone],
+  html[data-motion="on"][data-tone] :is(body, .stage-frame) {
+    background-color: var(--tone);
   }
 }
 
