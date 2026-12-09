@@ -207,6 +207,27 @@ html[data-motion="on"] .stage-frame {
   height: max(calc(100lvh - var(--header-height)), 34rem);
 }
 
+/* Phone browsers draw the page on under their floating toolbar, below the screen's
+   edge, where the next chapter showed through. While a frame is held, its colour runs
+   on below it (a shadow is not clipped by the frame and adds nothing to scroll). It
+   follows the header's tone, which is the scene's colour. */
+@media (width < 60rem) {
+  html[data-motion="on"] .stage-frame.is-held {
+    box-shadow: 0 8rem 0 var(--color-paper);
+    transition: box-shadow var(--duration-tone) ease;
+  }
+
+  html[data-motion="on"]:has(.site-header[data-tone="ink"])
+    .stage-frame.is-held {
+    box-shadow: 0 8rem 0 var(--color-ink);
+  }
+
+  html[data-motion="on"]:has(.site-header[data-tone="red"])
+    .stage-frame.is-held {
+    box-shadow: 0 8rem 0 var(--color-route);
+  }
+}
+
 /* The text slot: stacked lines without motion; with motion, beats share one place
    and replace each other. */
 .stage-slot {

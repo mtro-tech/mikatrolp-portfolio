@@ -83,6 +83,8 @@ export function holdStage(
     end: () => `+=${window.innerHeight * length}`,
     pin: true,
     invalidateOnRefresh: true,
+    // route.css lets a held frame's colour run on below the screen's edge.
+    toggleClass: "is-held",
   };
   const timeline = stepped
     ? gsap.timeline({ paused: true, defaults: { ease: "none" } })
@@ -255,11 +257,13 @@ function restOn(trigger: ScrollTrigger, shares: () => number[]) {
     });
     snaps.set(lenis, snap);
     const points = snap.snaps;
-    // On a phone the glide after a swipe would coast across several moments, and they
-    // would be skipped. It ends at the next rest point on its way instead: one swipe,
-    // one moment. Lenis sets the glide right after this event, hence the microtask.
+    // The glide after a swipe, a spin of the wheel or a push on the trackpad would
+    // coast across several moments, and they would be skipped. It ends at the next
+    // rest point on its way instead: one push, one moment. Lenis sets the glide right
+    // after this event, hence the microtask.
     lenis.on("virtual-scroll", ({ event }) => {
-      if (event.type !== "touchend") return;
+      const wheel = event.type === "wheel";
+      if (!wheel && event.type !== "touchend") return;
       queueMicrotask(() => {
         const from = lenis.scroll;
         const to = lenis.targetScroll;
@@ -272,9 +276,18 @@ function restOn(trigger: ScrollTrigger, shares: () => number[]) {
               : value < from - tokens.rest.near && value > to,
           );
         if (passed.length === 0) return;
-        lenis.scrollTo(down ? Math.min(...passed) : Math.max(...passed), {
-          lerp: lenis.options.syncTouchLerp,
-        });
+        // A wheel or trackpad goes on sending after the push: until the page has
+        // come to rest that is ignored (`lock`), or it would run on to the next one.
+        lenis.scrollTo(
+          down ? Math.min(...passed) : Math.max(...passed),
+          wheel
+            ? {
+                lock: true,
+                duration: tokens.rest.duration,
+                easing: tokens.rest.easing,
+              }
+            : { lerp: lenis.options.syncTouchLerp },
+        );
       });
     });
   }
