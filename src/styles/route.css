@@ -351,3 +351,47 @@ html[data-motion="on"] li:nth-child(3) .tag {
     rotate: 1.2deg;
   }
 }
+
+/* Temporary test mode (?probe, src/lib/motion/probe.ts), removed before merging: one
+   colour per layer that could show under a phone browser's toolbar.
+   page root: green · body: brass · the box behind a held frame: red ·
+   the held frame: darker paper · the strip fixed at the bottom edge: ink. */
+html.probe {
+  background-color: var(--color-meadow) !important;
+}
+
+html.probe body {
+  background-color: var(--color-brass) !important;
+}
+
+html.probe .pin-spacer {
+  background-color: var(--color-route) !important;
+}
+
+html.probe .stage-frame {
+  background-color: var(--color-paper-deep) !important;
+}
+
+html.probe body::after {
+  content: "";
+  position: fixed;
+  z-index: 5;
+  bottom: -8px;
+  left: 0;
+  width: 100%;
+  height: 12px;
+  background-color: var(--color-ink) !important;
+}
+
+.probe-box {
+  position: fixed;
+  z-index: 50;
+  top: 40%;
+  left: 15%;
+  padding: 0.5rem;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  pointer-events: none;
+}

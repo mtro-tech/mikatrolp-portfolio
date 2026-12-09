@@ -9,6 +9,7 @@ import { conciergeScene } from "../../components/chapters/concierge.motion";
 import { foundationsScene } from "../../components/chapters/foundations.motion";
 import { flightScene } from "../../components/chapters/next-destination.motion";
 import { runMotion } from "./index";
+import { probe } from "./probe";
 
 runMotion([
   arrivalScene,
@@ -20,3 +21,5 @@ runMotion([
   conciergeScene,
   checkOutScene,
 ]);
+
+probe();
