@@ -46,6 +46,8 @@ export const stage = {
     duration: 0.8,
     easing: (t: number) => 1 - (1 - t) ** 3,
   },
+  /** Pixels of page a phone browser shows under its toolbar, below a held frame. */
+  under: 140,
 } as const;
 
 /** Peak 1: the scroll into the map at the end of the Arrival hero. */

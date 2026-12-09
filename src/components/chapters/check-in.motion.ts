@@ -290,7 +290,11 @@ export const checkInScene: Scene = ({ isDesktop }) => {
       timeline.set({}, {}, at.end);
     },
     undefined,
-    { scrub: tokens.scrub, rests: tokens.rests },
+    {
+      scrub: tokens.scrub,
+      rests: tokens.rests,
+      tones: [{ tone: "ink", from: at.door, to: at.close }],
+    },
   );
 
   return () => {

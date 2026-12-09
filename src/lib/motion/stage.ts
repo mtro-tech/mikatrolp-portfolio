@@ -48,6 +48,12 @@ export type Moment = { at: number; to: number; follow?: boolean };
  * `options.rests` are the places the scene comes to rest on (quarter screens with
  * moments, timeline positions without): when the reader stops scrolling near one, the
  * page glides the last bit to it (see restOn).
+ *
+ * `options.tones`: iPhone browsers show the page behind a held frame under their
+ * toolbar, and do not redraw it when something changes there (tried on a phone,
+ * 2026-12-09: a new background colour, a layer's opacity and a fixed strip all failed).
+ * So the colours are painted into that page once, at the stretch of scrolling where
+ * the scene has them: scrolling brings the colour under the toolbar by itself.
  */
 export function holdStage(
   frame: Element,
@@ -59,6 +65,8 @@ export function holdStage(
     rests?: readonly number[];
     moments?: readonly Moment[];
     span?: number;
+    /** The colours the scene fills the frame with, in timeline positions. */
+    tones?: readonly { tone: "ink" | "red"; from: number; to: number }[];
   } = {},
 ): () => void {
   // The frame's section: the frame itself is taken out of the flow while it is held.
@@ -165,6 +173,41 @@ export function holdStage(
     timeline.time(0, true).invalidate().time(time, true);
   };
 
+  // The scene's colours on the page behind the frame (route.css, --behind-tones).
+  const paintBehind = () => {
+    const behind = frame.parentElement;
+    const total = stepped ? span : timeline.duration();
+    if (!options.tones || !total || !behind?.classList.contains("pin-spacer"))
+      return;
+    const run = window.innerHeight * length;
+    const top = (frame as HTMLElement).offsetHeight;
+    const steps = 400;
+    const bands: string[] = [];
+    for (const { tone, from, to } of options.tones) {
+      let start: number | undefined;
+      for (let step = 0; step <= steps + 1; step += 1) {
+        const position = (total * step) / steps;
+        const time = stepped ? wanted(position).time : position;
+        const on = step <= steps && time >= from && time < to;
+        if (on && start === undefined) start = step;
+        if (on || start === undefined) continue;
+        const a = Math.round(top + (run * start) / steps);
+        const b = Math.round(top + (run * step) / steps + tokens.under);
+        const colour = `var(--color-${tone === "ink" ? "ink" : "route"})`;
+        bands.push(
+          `linear-gradient(to bottom, transparent ${a}px, ${colour} ${a}px, ${colour} ${b}px, transparent ${b}px)`,
+        );
+        start = undefined;
+      }
+    }
+    (behind as HTMLElement).style.setProperty(
+      "--behind-tones",
+      bands.join(", ") || "none",
+    );
+  };
+  paintBehind();
+  ScrollTrigger.addEventListener("refresh", paintBehind);
+
   let unrest: (() => void) | undefined;
   let built = false;
   // A plain observer, for the same reason as above.
@@ -179,6 +222,7 @@ export function holdStage(
       }
       build(timeline);
       built = true;
+      paintBehind();
       // If the reader jumped straight into the scene, show the moment they are at.
       if (!stepped) timeline.progress(held?.progress ?? 0);
       follow();
@@ -203,6 +247,7 @@ export function holdStage(
       gsap.killTweensOf(timeline);
       if (entering) gsap.killTweensOf(entering);
     }
+    ScrollTrigger.removeEventListener("refresh", paintBehind);
     // A scene may have coloured the header (toneHeader); GSAP cannot revert that.
     wishTone(timeline);
   };
@@ -341,15 +386,10 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
   if (tone) wishes.set(scene, tone);
   else wishes.delete(scene);
   const wished = [...wishes.values()].pop();
-  // On <html> too: route.css colours the page behind a held frame with it.
-  for (const element of [
-    document.querySelector("header"),
-    document.documentElement,
-  ]) {
-    if (!element) continue;
-    if (wished) element.dataset.tone = wished;
-    else delete element.dataset.tone;
-  }
+  const header = document.querySelector("header");
+  if (!header) return;
+  if (wished) header.dataset.tone = wished;
+  else delete header.dataset.tone;
 }
 
 /**

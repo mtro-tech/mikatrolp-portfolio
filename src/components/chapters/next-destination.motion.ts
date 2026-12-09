@@ -373,7 +373,14 @@ export const flightScene: Scene = ({ isDesktop }) => {
         approach.plane,
       );
     },
-    { moments: tokens.moments, span: tokens.span, rests: tokens.rests },
+    {
+      moments: tokens.moments,
+      span: tokens.span,
+      rests: tokens.rests,
+      tones: [
+        { tone: "ink", from: at.dusk, to: at.dawn + tokens.night.duration },
+      ],
+    },
   );
   // Before either timeline is built the strip must already be at its start: the
   // finished drawing (slid to the skyline) is only for the motion-off version.
