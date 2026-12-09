@@ -254,6 +254,29 @@ function restOn(trigger: ScrollTrigger, shares: () => number[]) {
       easing: tokens.rest.easing,
     });
     snaps.set(lenis, snap);
+    const points = snap.snaps;
+    // On a phone the glide after a swipe would coast across several moments, and they
+    // would be skipped. It ends at the next rest point on its way instead: one swipe,
+    // one moment. Lenis sets the glide right after this event, hence the microtask.
+    lenis.on("virtual-scroll", ({ event }) => {
+      if (event.type !== "touchend") return;
+      queueMicrotask(() => {
+        const from = lenis.scroll;
+        const to = lenis.targetScroll;
+        const down = to > from;
+        const passed = [...points.values()]
+          .map((point) => point.value)
+          .filter((value) =>
+            down
+              ? value > from + tokens.rest.near && value < to
+              : value < from - tokens.rest.near && value > to,
+          );
+        if (passed.length === 0) return;
+        lenis.scrollTo(down ? Math.min(...passed) : Math.max(...passed), {
+          lerp: lenis.options.syncTouchLerp,
+        });
+      });
+    });
   }
   const helper = snap;
   let remove: (() => void)[] = [];

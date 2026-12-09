@@ -202,7 +202,9 @@ html[data-motion="on"] .idle-shimmer--late {
 }
 
 html[data-motion="on"] .stage-frame {
-  height: max(calc(100svh - var(--header-height)), 34rem);
+  /* The large viewport: on phones the browser's toolbar shrinks while scrolling, and a
+     frame of the small one left a strip of page under every scene. */
+  height: max(calc(100lvh - var(--header-height)), 34rem);
 }
 
 /* The text slot: stacked lines without motion; with motion, beats share one place

@@ -26,7 +26,9 @@ export const smoothScroll = () => lenis;
 const tick = (time: number) => lenis?.raf(time * 1000);
 
 function start(scenes: Scene[]) {
-  lenis = new Lenis();
+  // Lenis moves the page on touch too: the phone's own glide after a swipe cannot be
+  // stopped, ours can (stage.ts: a swipe ends at the next rest point).
+  lenis = new Lenis({ syncTouch: true });
   lenis.on("scroll", ScrollTrigger.update);
   gsap.ticker.add(tick);
   gsap.ticker.lagSmoothing(0);

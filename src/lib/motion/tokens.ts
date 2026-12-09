@@ -40,6 +40,8 @@ export const stage = {
    */
   rest: {
     reach: "20%",
+    /** A swipe that starts within this many pixels of a rest point is already on it. */
+    near: 4,
     wait: 220,
     duration: 0.8,
     easing: (t: number) => 1 - (1 - t) ** 3,
