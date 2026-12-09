@@ -189,12 +189,16 @@ html[data-motion="on"] .idle-shimmer--late {
   overflow: clip;
 }
 
-/* The rail on phones: the route as a straight line at 10% (x = 39 of 390). */
+/* The rail on phones: the route as a straight line at 10% (x = 39 of 390). A scene
+   whose route leaves the rail fades it with --rail, and with --rail-from: 1 lets it
+   start below a phone drawing (390 x 340) instead of at the top. */
 .stage-frame::before {
   content: "";
   position: absolute;
   z-index: 1;
   inset-block: 0;
+  top: calc(var(--rail-from, 0) * 100vw * 340 / 390 * var(--stage-fit, 1));
+  opacity: var(--rail, 1);
   left: 10%;
   width: calc(var(--route-stroke-width) * 1px);
   translate: -50% 0;

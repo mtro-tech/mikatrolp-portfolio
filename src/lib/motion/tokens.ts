@@ -519,6 +519,8 @@ export const flight = {
   /** Windows light up one by one. */
   windows: { duration: 0.2, stagger: 0.025 },
   route: { duration: 1.2 },
+  /** The phone's rail fades out at take-off and comes back when the route runs on. */
+  rail: { duration: 0.4 },
 } as const;
 
 /**
