@@ -350,37 +350,7 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
     if (wished) element.dataset.tone = wished;
     else delete element.dataset.tone;
   }
-  for (const layer of behindLayers())
-    layer.classList.toggle("is-on", layer.dataset.tone === wished);
 }
-
-/**
- * Phones show the page behind a held frame under their toolbar: a layer per colour lies
- * there, and only its class changes (route.css, .behind-tone). The layers are made as
- * soon as the frames are held, long before a scene wants a colour: the phone showed a
- * test layer that had been there for a while, and not one made at the moment it was
- * needed.
- */
-function behindLayers() {
-  const layers: HTMLElement[] = [];
-  for (const behind of document.querySelectorAll(".pin-spacer")) {
-    for (const tone of ["ink", "red"]) {
-      let layer = behind.querySelector<HTMLElement>(
-        `:scope > .behind-tone--${tone}`,
-      );
-      if (!layer) {
-        layer = document.createElement("div");
-        layer.className = `behind-tone behind-tone--${tone}`;
-        layer.dataset.tone = tone;
-        layer.setAttribute("aria-hidden", "true");
-        behind.prepend(layer);
-      }
-      layers.push(layer);
-    }
-  }
-  return layers;
-}
-ScrollTrigger.addEventListener("refresh", behindLayers);
 
 /**
  * How text beats arrive and leave on a stage's timeline. Text fades with opacity only

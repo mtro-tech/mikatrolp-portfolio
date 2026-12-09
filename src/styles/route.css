@@ -217,8 +217,8 @@ html[data-motion="on"] .stage-frame {
    edge. A held frame is fixed to the screen and ends above that area; what shows
    there is the page behind it: the box that keeps the frame's place (.pin-spacer).
    Checked on a phone with one colour per layer, 2026-12-09. So that box is paper with
-   the rail on it (--rail-behind: transparent takes the rail away), and layers over it take the
-   scene's colour (.behind-tone, below). The script copies the header's
+   the rail on it (--rail-behind: transparent takes the rail away), and a strip fixed below the frame takes
+   the scene's colour (body::after, below). The script copies the header's
    tone to <html> for it (wishTone in src/lib/motion/stage.ts). The frame gets the
    page's colour, so the box never shows through a scene. */
 @media (width < 60rem) {
@@ -240,39 +240,31 @@ html[data-motion="on"] .stage-frame {
     );
   }
 
-  /* The scene's colour behind a held frame: one layer per colour, shown by opacity
-     alone and without a transition. Built exactly like the one test strip that the
-     phone redrew under its toolbar (2026-12-09); a background colour that changes, or
-     a pseudo-element with a transition, it did not redraw. wishTone adds the layers. */
-  html[data-motion="on"] .behind-tone {
-    position: absolute;
-    z-index: 2;
-    inset-block: 0;
+  /* The scene's colour under the toolbar: a strip fixed just below the held frame.
+     Safari 26 cuts a fixed layer off at its toolbar's top edge only if the layer's
+     background is fully solid; with a trace of transparency it is drawn under the
+     toolbar (edoardolunardi.dev, "Safari 26 and the strange case of fixed overlays").
+     So the colour is mixed with 1% of nothing. Without a tone the strip is clear and
+     the page behind the frame shows. */
+  html[data-motion="on"] body::after {
+    content: "";
+    position: fixed;
+    z-index: 5;
+    top: calc(100lvh - 1px);
     left: 0;
     width: 100%;
-    background-color: var(--color-ink);
-    opacity: 0;
-    will-change: opacity;
+    height: 12rem;
+    background-color: transparent;
+    transition: background-color var(--duration-tone) ease;
     pointer-events: none;
   }
 
-  html[data-motion="on"] .behind-tone--red {
-    background-color: var(--color-route);
+  html[data-motion="on"][data-tone="ink"] body::after {
+    background-color: color-mix(in srgb, var(--color-ink) 99%, transparent);
   }
 
-  html[data-motion="on"] .behind-tone.is-on {
-    opacity: 1;
-  }
-
-  /* The frame stays in front of those layers. */
-  html[data-motion="on"] .pin-spacer > .stage-frame {
-    z-index: 3;
-  }
-}
-
-@media (width >= 60rem) {
-  .behind-tone {
-    display: none;
+  html[data-motion="on"][data-tone="red"] body::after {
+    background-color: color-mix(in srgb, var(--color-route) 99%, transparent);
   }
 }
 

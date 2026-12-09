@@ -14,7 +14,6 @@ export function probe() {
   setInterval(() => {
     on = !on;
     wishTone(self, on ? "ink" : undefined);
-    const layers = document.querySelectorAll(".behind-tone").length;
-    box.textContent = `probe 3\nheader ${on ? "dark" : "light"}\nlayers ${layers}\ndoes the area under\nthe toolbar blink too?`;
+    box.textContent = `probe 4\nheader ${on ? "dark" : "light"}\ndoes the area under\nthe toolbar blink too?`;
   }, 2000);
 }
