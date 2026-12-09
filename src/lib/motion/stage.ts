@@ -350,6 +350,21 @@ export function wishTone(scene: object, tone?: "ink" | "red") {
     if (wished) element.dataset.tone = wished;
     else delete element.dataset.tone;
   }
+  // Phones show the page behind a held frame under their toolbar: a layer per colour
+  // lies there, and only its class changes (route.css, .behind-tone).
+  for (const behind of document.querySelectorAll(".pin-spacer")) {
+    for (const tone of ["ink", "red"] as const) {
+      const name = `behind-tone--${tone}`;
+      let layer = behind.querySelector(`:scope > .${name}`);
+      if (!layer) {
+        layer = document.createElement("div");
+        layer.className = `behind-tone ${name}`;
+        layer.setAttribute("aria-hidden", "true");
+        behind.prepend(layer);
+      }
+      layer.classList.toggle("is-on", wished === tone);
+    }
+  }
 }
 
 /**
